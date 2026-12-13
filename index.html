@@ -42,17 +42,17 @@
     <!-- Top Header -->
     <header class="bg-gradient-to-r from-slate-900 via-sky-900 to-sky-800 text-white px-4 py-3 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-md">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
-          <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 10h16M5 18h14a2 2 0 002-2V7a4 4 0 00-4-4H7a4 4 0 00-4 4v9a2 2 0 002 2zm2 0v2m10-2v2" />
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <h1 class="font-bold text-base sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[10px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded-md border border-sky-400/30">PWA</span>
+          <div class="flex items-center gap-1">
+            <h1 class="font-bold text-sm sm:text-lg leading-tight whitespace-nowrap">CerroLargo Bus</h1>
+            <span class="hidden sm:inline text-[10px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded-md border border-sky-400/30">PWA</span>
           </div>
-          <p class="text-[11px] text-sky-200/90 truncate">Piloto: Empresa La Flotta</p>
+          <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
       </div>
 
@@ -374,6 +374,8 @@
       userLocation: { lat: -32.5931, lng: -53.3788, accuracy: null, label: 'Río Branco (Centro)' },
       followUser: false,
       geoWatchId: null,
+      selectedBusId: null,
+      roadGeometries: {},
       simBuses: [
         { id: 'bus-101', code: 'Coche 14 • La Flotta', routeId: 'melo-rb', progress: 0.35, speedKmh: 72 },
         { id: 'bus-102', code: 'Coche 08 • La Flotta', routeId: 'rb-lm', progress: 0.45, speedKmh: 60 },
@@ -398,11 +400,110 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function interpolateLatLng(stopA, stopB, t) {
-      return [
-        stopA.lat + (stopB.lat - stopA.lat) * t,
-        stopA.lng + (stopB.lng - stopA.lng) * t
-      ];
+    const ROAD_CACHE_KEY = 'cerrolargo_road_geom_v1';
+
+    function loadRoadCache() {
+      try {
+        const raw = localStorage.getItem(ROAD_CACHE_KEY);
+        if (raw) state.roadGeometries = JSON.parse(raw);
+      } catch (e) {}
+    }
+
+    function saveRoadCache() {
+      try {
+        localStorage.setItem(ROAD_CACHE_KEY, JSON.stringify(state.roadGeometries));
+      } catch (e) {}
+    }
+
+    function getCorridorKey(fromId, toId) {
+      return `${fromId}__${toId}`;
+    }
+
+    function getRoutePathCoords(fromId, toId) {
+      const key = getCorridorKey(fromId, toId);
+      if (state.roadGeometries[key] && state.roadGeometries[key].length > 1) {
+        return state.roadGeometries[key];
+      }
+      const revKey = getCorridorKey(toId, fromId);
+      if (state.roadGeometries[revKey] && state.roadGeometries[revKey].length > 1) {
+        return [...state.roadGeometries[revKey]].reverse();
+      }
+      const a = getStopById(fromId);
+      const b = getStopById(toId);
+      return a && b ? [[a.lat, a.lng], [b.lat, b.lng]] : [];
+    }
+
+    async function fetchOSRMCorridor(fromId, toId) {
+      const key = getCorridorKey(fromId, toId);
+      if (state.roadGeometries[key]) return;
+      const a = getStopById(fromId);
+      const b = getStopById(toId);
+      if (!a || !b) return;
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates) {
+          // GeoJSON es [lng, lat] -> convertir a [lat, lng] para Leaflet
+          const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          state.roadGeometries[key] = coords;
+          saveRoadCache();
+        }
+      } catch (e) {}
+    }
+
+    async function loadAllRealRoads() {
+      loadRoadCache();
+      renderStopsAndCorridors();
+      const pairs = [];
+      const seen = new Set();
+      state.routes.forEach(r => {
+        const sorted = [r.from, r.to].sort().join('--');
+        if (!seen.has(sorted)) {
+          seen.add(sorted);
+          pairs.push([r.from, r.to]);
+        }
+      });
+      await Promise.all(pairs.map(([a, b]) => fetchOSRMCorridor(a, b)));
+      renderStopsAndCorridors();
+      updateBusMarkers();
+    }
+
+    function getPathTotalKm(coords) {
+      let total = 0;
+      for (let i = 1; i < coords.length; i++) {
+        total += haversineKm(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+      }
+      return total;
+    }
+
+    function getPointAlongPath(coords, t) {
+      if (!coords || coords.length === 0) return [0, 0];
+      if (coords.length === 1 || t <= 0) return coords[0];
+      if (t >= 1) return coords[coords.length - 1];
+
+      const segLens = [];
+      let total = 0;
+      for (let i = 1; i < coords.length; i++) {
+        const d = haversineKm(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+        segLens.push(d);
+        total += d;
+      }
+      if (total === 0) return coords[0];
+
+      const target = total * t;
+      let acc = 0;
+      for (let i = 0; i < segLens.length; i++) {
+        if (acc + segLens[i] >= target) {
+          const segT = segLens[i] === 0 ? 0 : (target - acc) / segLens[i];
+          const p1 = coords[i];
+          const p2 = coords[i + 1];
+          return [p1[0] + (p2[0] - p1[0]) * segT, p1[1] + (p2[1] - p1[1]) * segT];
+        }
+        acc += segLens[i];
+      }
+      return coords[coords.length - 1];
     }
 
     function showToast(msg) {
@@ -474,23 +575,39 @@
     function renderStopsAndCorridors() {
       routeLayersGroup.clearLayers();
 
-      // Dibujar líneas de corredores principales
+      // Dibujar líneas reales por carretera de los corredores
+      const selectedBus = state.selectedBusId ? state.simBuses.find(b => b.id === state.selectedBusId) : null;
+      const selectedRouteId = selectedBus ? selectedBus.routeId : null;
+
       const uniquePairs = new Set();
       state.routes.forEach(r => {
         const key = [r.from, r.to].sort().join('--');
         if (uniquePairs.has(key)) return;
         uniquePairs.add(key);
-        const s1 = getStopById(r.from);
-        const s2 = getStopById(r.to);
-        if (s1 && s2) {
-          L.polyline([[s1.lat, s1.lng], [s2.lat, s2.lng]], {
+        const coords = getRoutePathCoords(r.from, r.to);
+        if (coords.length > 1) {
+          L.polyline(coords, {
             color: '#0284c7',
-            weight: 3,
-            opacity: 0.45,
-            dashArray: '6, 6'
+            weight: selectedRouteId ? 2.5 : 3.5,
+            opacity: selectedRouteId ? 0.28 : 0.55
           }).addTo(routeLayersGroup);
         }
       });
+
+      // Si hay un ómnibus seleccionado, resaltar su recorrido completo
+      if (selectedRouteId) {
+        const sr = state.routes.find(r => r.id === selectedRouteId);
+        if (sr) {
+          const coords = getRoutePathCoords(sr.from, sr.to);
+          if (coords.length > 1) {
+            L.polyline(coords, {
+              color: '#f59e0b',
+              weight: 6,
+              opacity: 0.92
+            }).addTo(routeLayersGroup);
+          }
+        }
+      }
 
       // Marcadores de paradas
       STOPS.forEach(stop => {
@@ -516,6 +633,63 @@
       });
     }
 
+    function selectBus(busId) {
+      state.selectedBusId = busId;
+      const bus = state.simBuses.find(b => b.id === busId);
+      if (!bus) return;
+      const route = state.routes.find(r => r.id === bus.routeId);
+      if (!route) return;
+      const fromStop = getStopById(route.from);
+      const toStop = getStopById(route.to);
+      const coords = getRoutePathCoords(route.from, route.to);
+      const totalKm = getPathTotalKm(coords);
+      const remKm = totalKm * (1 - bus.progress);
+      const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
+
+      renderStopsAndCorridors();
+      if (coords.length > 1) {
+        map.fitBounds(coords, { padding: [45, 45], animate: true });
+      }
+
+      document.getElementById('stopTitle').textContent = `${bus.code} — ${route.name}`;
+      document.getElementById('stopSubtitle').textContent = `Recorrido en ruta: ${fromStop.town} → ${toStop.town} (${totalKm.toFixed(1)} km por carretera)`;
+      const telBadge = document.getElementById('stopTelBadge');
+      telBadge.textContent = `Llega en ~${etaMin} min`;
+      telBadge.classList.remove('hidden');
+
+      const liveBox = document.getElementById('stopLiveEtaBox');
+      const liveList = document.getElementById('stopLiveEtaList');
+      liveBox.classList.remove('hidden');
+      liveList.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2.5 rounded-lg border border-amber-200">
+          <div>
+            <div class="text-xs font-bold text-slate-900">Unidad en movimiento hacia ${toStop.town}</div>
+            <div class="text-[11px] text-slate-500">Faltan ${remKm.toFixed(1)} km • Velocidad est. ${bus.speedKmh} km/h</div>
+          </div>
+          <button id="btnClearBusHighlight" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md transition">
+            Ver todas las rutas
+          </button>
+        </div>
+      `;
+      document.getElementById('btnClearBusHighlight').addEventListener('click', () => {
+        state.selectedBusId = null;
+        selectStop(state.selectedStopId, false);
+      });
+
+      const schedList = document.getElementById('stopSchedulesList');
+      schedList.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5 sm:col-span-2';
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-900">Horarios oficiales de ${route.name}</span>
+          <span class="text-[10px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">${route.company}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${route.times.map(t => `<span class="text-[11px] bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-800">${t.time} hs <span class="font-normal text-slate-500">(${t.days})</span></span>`).join('')}</div>
+      `;
+      schedList.appendChild(card);
+    }
+
     function updateBusMarkers() {
       state.simBuses.forEach(bus => {
         const route = state.routes.find(r => r.id === bus.routeId);
@@ -524,7 +698,8 @@
         const toStop = getStopById(route.to);
         if (!fromStop || !toStop) return;
 
-        const pos = interpolateLatLng(fromStop, toStop, bus.progress);
+        const pathCoords = getRoutePathCoords(route.from, route.to);
+        const pos = getPointAlongPath(pathCoords, bus.progress);
 
         if (!state.gpsOnline) {
           if (busMarkers[bus.id]) {
@@ -534,28 +709,32 @@
           return;
         }
 
-        const totalKm = haversineKm(fromStop.lat, fromStop.lng, toStop.lat, toStop.lng);
+        const totalKm = getPathTotalKm(pathCoords);
         const remKm = totalKm * (1 - bus.progress);
         const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
+        const isSel = state.selectedBusId === bus.id;
 
         const icon = L.divIcon({
           className: '',
           html: `<div class="flex flex-col items-center">
-            <div class="bus-pulse w-7 h-7 rounded-full bg-amber-500 border-2 border-white shadow-lg flex items-center justify-center text-white text-[11px] font-extrabold">🚌</div>
+            <div class="bus-pulse w-8 h-8 rounded-full ${isSel ? 'bg-amber-600 ring-4 ring-amber-300' : 'bg-amber-500'} border-2 border-white shadow-lg flex items-center justify-center text-white text-xs font-extrabold">🚌</div>
           </div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14]
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
         });
 
-        const tooltipText = `<b>${bus.code}</b><br>${route.name}<br>Llega a ${toStop.town} en ~${etaMin} min`;
+        const tooltipText = `<b>${bus.code}</b><br>${route.name}<br>Llega a ${toStop.town} en ~${etaMin} min<br><span style="color:#0284c7;font-size:10px;">Tocá para ver su ruta</span>`;
 
         if (busMarkers[bus.id]) {
           busMarkers[bus.id].setLatLng(pos);
+          busMarkers[bus.id].setIcon(icon);
           busMarkers[bus.id].setTooltipContent(tooltipText);
         } else {
-          busMarkers[bus.id] = L.marker(pos, { icon, zIndexOffset: 500 })
+          const m = L.marker(pos, { icon, zIndexOffset: 500 })
             .addTo(map)
             .bindTooltip(tooltipText, { direction: 'top' });
+          m.on('click', () => selectBus(bus.id));
+          busMarkers[bus.id] = m;
         }
       });
     }
@@ -564,6 +743,7 @@
     // 5. DETALLE DE PARADA SELECCIONADA
     // ==============================
     function selectStop(stopId, panToStop = false) {
+      state.selectedBusId = null;
       state.selectedStopId = stopId;
       const stop = getStopById(stopId);
       if (!stop) return;
@@ -1228,6 +1408,7 @@
     initTripPlannerControls();
     renderLinesTab();
     renderStopsTab();
+    loadAllRealRoads();
 
     setInterval(() => {
       state.simBuses.forEach(bus => {
@@ -1235,7 +1416,18 @@
         if (bus.progress >= 1) bus.progress = 0.05;
       });
       updateBusMarkers();
-      if (state.activeTab === 'mapa' && state.gpsOnline) {
+      if (state.activeTab === 'mapa' && state.gpsOnline && state.selectedBusId) {
+        const b = state.simBuses.find(x => x.id === state.selectedBusId);
+        if (b) {
+          const r = state.routes.find(rt => rt.id === b.routeId);
+          if (r) {
+            const totalKm = getPathTotalKm(getRoutePathCoords(r.from, r.to));
+            const remKm = totalKm * (1 - b.progress);
+            const etaMin = Math.max(1, Math.round((remKm / b.speedKmh) * 60));
+            document.getElementById('stopTelBadge').textContent = `Llega en ~${etaMin} min`;
+          }
+        }
+      } else if (state.activeTab === 'mapa' && state.gpsOnline) {
         // Actualizar solo ETA sin reconstruir el mapa entero
         const stop = getStopById(state.selectedStopId);
         if (stop) {
