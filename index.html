@@ -148,8 +148,40 @@
 
       <!-- TAB 2: LÍNEA -->
       <section id="tab-linea" class="hidden flex-1 p-4 space-y-4">
-        <div class="space-y-2">
-          <h2 class="text-lg font-bold text-slate-900">Líneas y Recorridos — La Flotta</h2>
+        <!-- Planificador Inteligente (Combinaciones desde tu ubicación) -->
+        <div class="bg-gradient-to-br from-sky-50 to-indigo-50 border border-sky-200 rounded-2xl p-4 space-y-3 shadow-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-sky-700 bg-sky-100 px-2 py-0.5 rounded-md">Combinaciones inteligentes</span>
+              <h2 class="text-base font-bold text-slate-900 mt-1">¿Cómo llego a mi destino?</h2>
+              <p class="text-[11px] text-slate-600">Calcula ómnibus directos o con trasbordo según tu ubicación actual y el tiempo de espera entre salidas.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Origen (según tu GPS)</label>
+              <select id="tripOriginSelect" class="w-full px-2.5 py-2 text-xs font-medium border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Destino</label>
+              <select id="tripDestSelect" class="w-full px-2.5 py-2 text-xs font-medium border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Día del viaje</label>
+              <select id="tripDayTypeSelect" class="w-full px-2.5 py-2 text-xs font-medium border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="LV">Lunes a Viernes</option>
+                <option value="SAB">Sábado</option>
+                <option value="DOM">Domingo</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="tripPlannerResults" class="space-y-2"></div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <h2 class="text-lg font-bold text-slate-900">Todas las Líneas y Recorridos — La Flotta</h2>
           <p class="text-xs text-slate-500">Consultá todos los horarios oficiales, verificá si hay un ómnibus en ruta y ubicalo en el mapa.</p>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="lineSearchInput" type="text" placeholder="Buscar línea o destino (ej. Lago Merín, Aceguá)..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
@@ -625,6 +657,221 @@
     }
 
     // ==============================
+    // ==============================
+    // 5B. PLANIFICADOR DE COMBINACIONES (DIRECTO + 1 TRASBORDO)
+    // ==============================
+    function timeToMin(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function minToTime(totalMin) {
+      const m = ((totalMin % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function formatWait(mins) {
+      if (mins < 60) return `${mins} min`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m === 0 ? `${h} h` : `${h} h ${m} min`;
+    }
+
+    function estimateLegMinutes(fromId, toId) {
+      const a = getStopById(fromId);
+      const b = getStopById(toId);
+      if (!a || !b) return 60;
+      const roadKm = haversineKm(a.lat, a.lng, b.lat, b.lng) * 1.18;
+      return Math.max(20, Math.round((roadKm / 65) * 60));
+    }
+
+    function runsOnDayType(daysStr, dayType) {
+      if (daysStr === 'Todos Los Días') return true;
+      if (dayType === 'LV') return daysStr === 'Lunes a Viernes' || daysStr === 'Lunes a Sábado';
+      if (dayType === 'SAB') return daysStr === 'Lunes a Sábado' || daysStr === 'Sábado y Domingo';
+      if (dayType === 'DOM') return daysStr === 'Sábado y Domingo';
+      return true;
+    }
+
+    function getNearestStopId() {
+      let best = STOPS[0];
+      let bestDist = Infinity;
+      STOPS.forEach(st => {
+        const d = haversineKm(state.userLocation.lat, state.userLocation.lng, st.lat, st.lng);
+        if (d < bestDist) { bestDist = d; best = st; }
+      });
+      return best.id;
+    }
+
+    function initTripPlannerControls() {
+      const originSel = document.getElementById('tripOriginSelect');
+      const destSel = document.getElementById('tripDestSelect');
+      const daySel = document.getElementById('tripDayTypeSelect');
+
+      const nearestId = getNearestStopId();
+      if (!originSel.options.length) {
+        originSel.innerHTML = STOPS.map(st =>
+          `<option value="${st.id}">${st.town}${st.id === nearestId ? ' (más cercana)' : ''}</option>`
+        ).join('');
+        originSel.value = nearestId;
+
+        destSel.innerHTML = STOPS.map(st => `<option value="${st.id}">${st.town}</option>`).join('');
+        destSel.value = nearestId === 'acegua' ? 'rio_branco' : 'acegua';
+
+        const d = new Date().getDay();
+        daySel.value = d === 0 ? 'DOM' : (d === 6 ? 'SAB' : 'LV');
+
+        originSel.addEventListener('change', renderTripPlanner);
+        destSel.addEventListener('change', renderTripPlanner);
+        daySel.addEventListener('change', renderTripPlanner);
+      } else {
+        // Actualizar etiqueta de parada más cercana sin pisar selección manual si ya eligió
+        Array.from(originSel.options).forEach(opt => {
+          const st = getStopById(opt.value);
+          if (st) opt.textContent = `${st.town}${st.id === nearestId ? ' (más cercana)' : ''}`;
+        });
+      }
+      renderTripPlanner();
+    }
+
+    function renderTripPlanner() {
+      const originId = document.getElementById('tripOriginSelect').value;
+      const destId = document.getElementById('tripDestSelect').value;
+      const dayType = document.getElementById('tripDayTypeSelect').value;
+      const box = document.getElementById('tripPlannerResults');
+      box.innerHTML = '';
+
+      if (originId === destId) {
+        box.innerHTML = `<div class="text-xs text-slate-600 bg-white/80 rounded-xl p-3 border border-sky-100">Elegí un destino distinto al origen para calcular combinaciones.</div>`;
+        return;
+      }
+
+      const options = [];
+
+      // 1. Opciones directas
+      const directRoutes = state.routes.filter(r => r.from === originId && r.to === destId);
+      directRoutes.forEach(r => {
+        const dur = estimateLegMinutes(r.from, r.to);
+        r.times.filter(t => runsOnDayType(t.days, dayType)).forEach(t => {
+          const depMin = timeToMin(t.time);
+          options.push({
+            type: 'direct',
+            depMin,
+            totalMin: dur,
+            leg1: { route: r, dep: t.time, arr: minToTime(depMin + dur), dur, days: t.days }
+          });
+        });
+      });
+
+      // 2. Opciones con 1 trasbordo (ej. Río Branco -> Melo -> Aceguá)
+      const firstLegs = state.routes.filter(r => r.from === originId && r.to !== destId);
+      firstLegs.forEach(r1 => {
+        const secondLegs = state.routes.filter(r2 => r2.from === r1.to && r2.to === destId);
+        if (!secondLegs.length) return;
+        const dur1 = estimateLegMinutes(r1.from, r1.to);
+        const dur2 = estimateLegMinutes(r1.to, destId);
+
+        r1.times.filter(t1 => runsOnDayType(t1.days, dayType)).forEach(t1 => {
+          const dep1 = timeToMin(t1.time);
+          const arr1 = dep1 + dur1;
+
+          // Buscar mejor conexión en el mismo día con al menos 10 min de margen para trasbordo
+          let bestConn = null;
+          secondLegs.forEach(r2 => {
+            r2.times.filter(t2 => runsOnDayType(t2.days, dayType)).forEach(t2 => {
+              const dep2 = timeToMin(t2.time);
+              const wait = dep2 - arr1;
+              if (wait >= 10) {
+                if (!bestConn || wait < bestConn.wait) {
+                  bestConn = { route: r2, dep: t2.time, depMin: dep2, arr: minToTime(dep2 + dur2), dur: dur2, wait, days: t2.days };
+                }
+              }
+            });
+          });
+
+          if (bestConn) {
+            options.push({
+              type: 'transfer',
+              hub: getStopById(r1.to),
+              depMin: dep1,
+              waitMin: bestConn.wait,
+              totalMin: dur1 + bestConn.wait + bestConn.dur,
+              leg1: { route: r1, dep: t1.time, arr: minToTime(arr1), dur: dur1, days: t1.days },
+              leg2: bestConn
+            });
+          }
+        });
+      });
+
+      options.sort((a, b) => a.depMin - b.depMin);
+
+      if (options.length === 0) {
+        box.innerHTML = `<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          No hay combinaciones en el mismo día para ese día seleccionado. Probá cambiar a <strong>Lunes a Viernes</strong> o revisá salidas del día siguiente.
+        </div>`;
+        return;
+      }
+
+      options.forEach(opt => {
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-sky-200 rounded-xl p-3 space-y-2 shadow-xs';
+        if (opt.type === 'direct') {
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Directo • ${opt.leg1.route.company}</span>
+              <span class="text-[11px] font-semibold text-slate-500">Duración est.: ${formatWait(opt.totalMin)}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div><strong class="text-slate-900">${opt.leg1.dep} hs</strong> ${getStopById(opt.leg1.route.from).town} → <strong>${opt.leg1.arr} hs</strong> ${getStopById(opt.leg1.route.to).town}</div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[10px] text-slate-500">${opt.leg1.days}</span>
+              <button data-focus-stop="${opt.leg1.route.from}" class="btn-trip-map text-[11px] font-semibold text-sky-700 hover:underline">Ver en mapa →</button>
+            </div>
+          `;
+        } else {
+          const waitBadge = opt.waitMin <= 45
+            ? 'bg-emerald-100 text-emerald-800'
+            : 'bg-amber-100 text-amber-800';
+          card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">1 Trasbordo en ${opt.hub.town}</span>
+              <span class="text-[11px] font-semibold text-slate-500">Viaje total est.: ${formatWait(opt.totalMin)}</span>
+            </div>
+            <div class="space-y-1.5 text-xs bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+              <div class="flex items-center justify-between gap-2">
+                <span><strong>1.</strong> ${opt.leg1.route.name}</span>
+                <span class="font-bold text-slate-900">${opt.leg1.dep} → ~${opt.leg1.arr} hs</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 pl-3">
+                <span class="text-[11px] text-slate-600">Espera en ${opt.hub.town}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${waitBadge}">${formatWait(opt.waitMin)} de espera</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span><strong>2.</strong> ${opt.leg2.route.name}</span>
+                <span class="font-bold text-slate-900">${opt.leg2.dep} → ~${opt.leg2.arr} hs</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-0.5">
+              <span class="text-[10px] text-slate-500">Tiempos de llegada aproximados</span>
+              <button data-focus-stop="${opt.leg1.route.from}" class="btn-trip-map text-[11px] font-semibold text-sky-700 hover:underline">Ver salida en mapa →</button>
+            </div>
+          `;
+        }
+        box.appendChild(card);
+      });
+
+      box.querySelectorAll('.btn-trip-map').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const stopId = btn.getAttribute('data-focus-stop');
+          switchTab('mapa');
+          setTimeout(() => selectStop(stopId, true), 120);
+        });
+      });
+    }
+
     // 6. PESTAÑA LÍNEA
     // ==============================
     function renderLinesTab() {
@@ -818,6 +1065,7 @@
       if (tabName === 'mapa') {
         setTimeout(() => map.invalidateSize(), 80);
       } else if (tabName === 'linea') {
+        initTripPlannerControls();
         renderLinesTab();
       } else if (tabName === 'parada') {
         renderStopsTab();
@@ -826,6 +1074,7 @@
 
     function refreshAllViews() {
       selectStop(state.selectedStopId, false);
+      initTripPlannerControls();
       renderLinesTab();
       renderStopsTab();
     }
@@ -976,6 +1225,7 @@
     renderUserMarker();
     selectStop('rio_branco', false);
     updateBusMarkers();
+    initTripPlannerControls();
     renderLinesTab();
     renderStopsTab();
 
