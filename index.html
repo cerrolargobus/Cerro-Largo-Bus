@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CerroLargo Bus — Seguimiento en Vivo (La Flotta)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .leaflet-container {
+      font-family: 'Inter', system-ui, sans-serif;
+      z-index: 1;
+    }
+    .bus-pulse {
+      animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.65); }
+      70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(14, 165, 233, 0); }
+      100% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center bg-slate-100">
+
+  <!-- App Shell (Mobile-first, responsive up to desktop) -->
+  <div class="w-full max-w-4xl min-h-screen bg-white shadow-xl flex flex-col relative">
+
+    <!-- Top Header -->
+    <header class="bg-gradient-to-r from-slate-900 via-sky-900 to-sky-800 text-white px-4 py-3 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-md">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 10h16M5 18h14a2 2 0 002-2V7a4 4 0 00-4-4H7a4 4 0 00-4 4v9a2 2 0 002 2zm2 0v2m10-2v2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-base sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
+            <span class="text-[10px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded-md border border-sky-400/30">PWA</span>
+          </div>
+          <p class="text-[11px] text-sky-200/90 truncate">Piloto: Empresa La Flotta</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnAdminModal" class="text-xs font-medium bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5" title="Simular edición de horarios por la empresa">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span class="hidden sm:inline">Modo Empresa</span>
+          <span class="sm:hidden">Empresa</span>
+        </button>
+
+        <button id="btnGoogleAuth" class="text-xs font-semibold bg-white text-slate-800 hover:bg-slate-100 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+          <span id="authDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="authLabel">Cuenta Google</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Simulation & GPS Status Strip -->
+    <div class="bg-slate-50 border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2">
+        <span id="gpsStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          GPS Ómnibus: En vivo (3 unidades)
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnToggleSignal" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium transition">
+          Simular sin señal
+        </button>
+        <button id="btnLocateMe" class="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-medium transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Mi ubicación
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col pb-20">
+
+      <!-- TAB 1: MAPA -->
+      <section id="tab-mapa" class="flex-1 flex flex-col">
+        <div class="relative w-full">
+          <div id="map" class="w-full" style="height: 430px;"></div>
+
+          <!-- Floating Legend -->
+          <div class="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm rounded-xl shadow-md border border-slate-200 px-3 py-2 text-[11px] space-y-1">
+            <div class="flex items-center gap-1.5 font-medium text-slate-700">
+              <span class="w-3 h-3 rounded-full bg-sky-600 border-2 border-white shadow"></span> Parada / Terminal
+            </div>
+            <div class="flex items-center gap-1.5 font-medium text-slate-700">
+              <span class="w-3 h-3 rounded-full bg-amber-500 border-2 border-white shadow"></span> Ómnibus en viaje
+            </div>
+            <div class="flex items-center gap-1.5 font-medium text-slate-700">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow"></span> Tu ubicación
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Stop / Live Bus Drawer -->
+        <div id="mapDetailCard" class="p-4 bg-white border-t border-slate-200 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-700">Parada seleccionada</span>
+              <h2 id="stopTitle" class="text-lg font-bold text-slate-900">Tocá una parada en el mapa</h2>
+              <p id="stopSubtitle" class="text-xs text-slate-500">Seleccioná cualquier localidad (Melo, Río Branco, Lago Merín, Aceguá, Fraile Muerto, Santa Clara o Noblía) para ver líneas y próximos horarios.</p>
+            </div>
+            <span id="stopTelBadge" class="hidden text-[11px] bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-medium shrink-0"></span>
+          </div>
+
+          <div id="stopLiveEtaBox" class="hidden rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-2">
+            <div class="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Seguimiento en tiempo real hacia esta parada
+            </div>
+            <div id="stopLiveEtaList" class="space-y-1.5"></div>
+          </div>
+
+          <div id="stopSchedulesBox" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Horarios fijos de respaldo (La Flotta)</h3>
+              <span id="currentDayLabel" class="text-[11px] font-medium text-slate-500"></span>
+            </div>
+            <div id="stopSchedulesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LÍNEA -->
+      <section id="tab-linea" class="hidden flex-1 p-4 space-y-4">
+        <div class="space-y-2">
+          <h2 class="text-lg font-bold text-slate-900">Líneas y Recorridos — La Flotta</h2>
+          <p class="text-xs text-slate-500">Consultá todos los horarios oficiales, verificá si hay un ómnibus en ruta y ubicalo en el mapa.</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="lineSearchInput" type="text" placeholder="Buscar línea o destino (ej. Lago Merín, Aceguá)..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <select id="lineDayFilter" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="ALL">Todos los días</option>
+              <option value="LV">Lunes a Viernes</option>
+              <option value="LS">Lunes a Sábado</option>
+              <option value="SD">Sábado y Domingo</option>
+              <option value="TD">Todos Los Días</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="linesContainer" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 3: PARADA / DIRECCIÓN -->
+      <section id="tab-parada" class="hidden flex-1 p-4 space-y-4">
+        <div class="space-y-2">
+          <h2 class="text-lg font-bold text-slate-900">Buscar por Parada o Dirección</h2>
+          <p class="text-xs text-slate-500">Escribí una localidad, terminal o referencia de Cerro Largo para ver qué paradas tenés más cerca y qué ómnibus paran ahí.</p>
+          <div class="flex gap-2">
+            <input id="stopSearchInput" type="text" placeholder="Ej: Terminal Río Branco, Lago Merín, Aceguá, Melo..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button id="btnClearStopSearch" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">Limpiar</button>
+          </div>
+        </div>
+
+        <div id="stopsDirectoryList" class="space-y-3"></div>
+      </section>
+
+    </main>
+
+    <!-- Bottom 3-Tab Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-4xl bg-white border-t border-slate-200 flex justify-around items-center py-1.5 z-40 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+      <button data-tab="mapa" class="tab-btn flex-1 flex flex-col items-center justify-center py-1 text-sky-600 font-semibold">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+        </svg>
+        <span class="text-[11px]">Mapa</span>
+      </button>
+      <button data-tab="linea" class="tab-btn flex-1 flex flex-col items-center justify-center py-1 text-slate-500 hover:text-slate-800 font-medium">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+        </svg>
+        <span class="text-[11px]">Línea</span>
+      </button>
+      <button data-tab="parada" class="tab-btn flex-1 flex flex-col items-center justify-center py-1 text-slate-500 hover:text-slate-800 font-medium">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span class="text-[11px]">Parada / Dir.</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- MODAL: Google Sign-In Demo -->
+  <div id="modalAuth" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Acceso con Cuenta de Google</h3>
+        <button id="closeModalAuth" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        En la versión conectada a Firebase, el usuario inicia sesión en un toque con su cuenta personal de Google, sin crear contraseñas ni base de datos propia de claves.
+      </p>
+      <div id="authUserCard" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center">U</div>
+        <div class="min-w-0 flex-1">
+          <p id="authUserName" class="text-sm font-semibold text-slate-900 truncate">Usuario Cerro Largo</p>
+          <p id="authUserEmail" class="text-xs text-slate-500 truncate">usuario.demo@gmail.com</p>
+        </div>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button id="btnToggleAuthState" class="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 text-white transition">
+          Cerrar sesión (simular)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Panel Empresa (Horarios fuera del código) -->
+  <div id="modalAdmin" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Seguro de Empresa</span>
+          <h3 class="text-base font-bold text-slate-900 mt-1">Gestión de Horarios — La Flotta</h3>
+        </div>
+        <button id="closeModalAdmin" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600">
+        Probá agregar o quitar una salida como lo haría la empresa desde su cuenta autorizada. Los cambios se guardan fuera del código y actualizan las 3 pestañas al instante.
+      </p>
+
+      <div class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Elegir recorrido</label>
+          <select id="adminRouteSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hora de salida</label>
+            <input id="adminTimeInput" type="time" value="15:30" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Frecuencia</label>
+            <select id="adminDaysSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="Todos Los Días">Todos Los Días</option>
+              <option value="Lunes a Viernes">Lunes a Viernes</option>
+              <option value="Lunes a Sábado">Lunes a Sábado</option>
+              <option value="Sábado y Domingo">Sábado y Domingo</option>
+            </select>
+          </div>
+        </div>
+        <button id="btnAdminAddTime" class="w-full py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-lg transition">
+          + Agregar horario a esta línea
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-700 uppercase">Horarios actuales de la línea</h4>
+          <button id="btnAdminReset" class="text-[11px] font-semibold text-rose-600 hover:underline">Restaurar originales</button>
+        </div>
+        <div id="adminRouteTimesList" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[600] bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
+
+  <script>
+    // ==============================
+    // 1. DATOS REALES (Cerro Largo + La Flotta)
+    // ==============================
+    const STOPS = [
+      { id: 'melo', name: 'Terminal Melo (Local 6)', town: 'Melo', lat: -32.3681, lng: -54.1697, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 / Ruta 26' },
+      { id: 'rio_branco', name: 'Terminal Río Branco', town: 'Río Branco', lat: -32.5931, lng: -53.3788, tel: '4675 2665', ref: 'Centro / Acceso Puente Barón de Mauá' },
+      { id: 'lago_merin', name: 'Balneario Lago Merín', town: 'Lago Merín', lat: -32.7432, lng: -53.2615, tel: '4675 2665', ref: 'Parador Principal / Rambla Laguna Merín' },
+      { id: 'acegua', name: 'Aceguá (Frontera)', town: 'Aceguá', lat: -31.8722, lng: -54.1645, tel: '4642 7668', ref: 'Ruta 8 extremo norte / Aduana' },
+      { id: 'fraile_muerto', name: 'Fraile Muerto', town: 'Fraile Muerto', lat: -32.5167, lng: -54.5167, tel: '4642 7668', ref: 'Ruta 7 / Centro Urbano' },
+      { id: 'santa_clara', name: 'Santa Clara de Olimar', town: 'Santa Clara', lat: -32.9167, lng: -54.9500, tel: '4642 7668', ref: 'Ruta 7 / Plaza Central' },
+      { id: 'noblia', name: 'Isidoro Noblía', town: 'Noblía', lat: -31.9667, lng: -54.1167, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 km 445' }
+    ];
+
+    const DEFAULT_ROUTES = [
+      { id: 'melo-rb', company: 'La Flotta', from: 'melo', to: 'rio_branco', name: 'Melo - Río Branco', color: '#0284c7', times: [{ time: '08:00', days: 'Lunes a Viernes' }, { time: '14:00', days: 'Todos Los Días' }, { time: '18:00', days: 'Todos Los Días' }] },
+      { id: 'rb-melo', company: 'La Flotta', from: 'rio_branco', to: 'melo', name: 'Río Branco - Melo', color: '#0369a1', times: [{ time: '07:00', days: 'Lunes a Viernes' }, { time: '11:00', days: 'Lunes a Viernes' }, { time: '16:00', days: 'Sábado y Domingo' }, { time: '19:00', days: 'Todos Los Días' }] },
+      { id: 'melo-lm', company: 'La Flotta', from: 'melo', to: 'lago_merin', name: 'Melo - Lago Merín', color: '#0d9488', times: [{ time: '14:00', days: 'Todos Los Días' }] },
+      { id: 'lm-melo', company: 'La Flotta', from: 'lago_merin', to: 'melo', name: 'Lago Merín - Melo', color: '#0f766e', times: [{ time: '18:00', days: 'Todos Los Días' }] },
+      { id: 'rb-lm', company: 'La Flotta', from: 'rio_branco', to: 'lago_merin', name: 'Río Branco - Lago Merín', color: '#2563eb', times: [{ time: '16:00', days: 'Todos Los Días' }] },
+      { id: 'lm-rb', company: 'La Flotta', from: 'lago_merin', to: 'rio_branco', name: 'Lago Merín - Río Branco', color: '#1d4ed8', times: [{ time: '18:00', days: 'Todos Los Días' }] },
+      { id: 'melo-fm', company: 'La Flotta', from: 'melo', to: 'fraile_muerto', name: 'Melo - Fraile Muerto', color: '#7c3aed', times: [{ time: '12:00', days: 'Lunes a Viernes' }] },
+      { id: 'fm-melo', company: 'La Flotta', from: 'fraile_muerto', to: 'melo', name: 'Fraile Muerto - Melo', color: '#6d28d9', times: [{ time: '13:00', days: 'Lunes a Viernes' }] },
+      { id: 'melo-sc', company: 'La Flotta', from: 'melo', to: 'santa_clara', name: 'Melo - Santa Clara', color: '#db2777', times: [{ time: '15:45', days: 'Lunes a Viernes' }] },
+      { id: 'sc-melo', company: 'La Flotta', from: 'santa_clara', to: 'melo', name: 'Santa Clara - Melo', color: '#be185d', times: [{ time: '06:30', days: 'Lunes a Viernes' }] },
+      { id: 'melo-ac', company: 'La Flotta', from: 'melo', to: 'acegua', name: 'Melo - Aceguá', color: '#d97706', times: [{ time: '06:00', days: 'Lunes a Viernes' }, { time: '08:50', days: 'Lunes a Sábado' }, { time: '14:00', days: 'Todos Los Días' }, { time: '17:00', days: 'Lunes a Viernes' }] },
+      { id: 'ac-melo', company: 'La Flotta', from: 'acegua', to: 'melo', name: 'Aceguá - Melo', color: '#b45309', times: [{ time: '10:00', days: 'Lunes a Viernes' }, { time: '12:00', days: 'Lunes a Sábado' }, { time: '17:00', days: 'Todos Los Días' }] },
+      { id: 'nob-melo', company: 'La Flotta', from: 'noblia', to: 'melo', name: 'Noblía - Melo', color: '#059669', times: [{ time: '07:00', days: 'Lunes a Viernes' }] }
+    ];
+
+    const STORAGE_KEY = 'cerrolargo_bus_routes_v1';
+
+    function loadRoutes() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_ROUTES));
+    }
+
+    function saveRoutes(routesData) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(routesData));
+      } catch (e) {}
+    }
+
+    // ==============================
+    // 2. ESTADO DE LA APLICACIÓN
+    // ==============================
+    const state = {
+      routes: loadRoutes(),
+      selectedStopId: 'rio_branco',
+      activeTab: 'mapa',
+      gpsOnline: true,
+      isLoggedIn: true,
+      userLocation: { lat: -32.5931, lng: -53.3788, label: 'Río Branco (Centro)' },
+      simBuses: [
+        { id: 'bus-101', code: 'Coche 14 • La Flotta', routeId: 'melo-rb', progress: 0.35, speedKmh: 72 },
+        { id: 'bus-102', code: 'Coche 08 • La Flotta', routeId: 'rb-lm', progress: 0.45, speedKmh: 60 },
+        { id: 'bus-103', code: 'Coche 21 • La Flotta', routeId: 'melo-ac', progress: 0.60, speedKmh: 68 }
+      ]
+    };
+
+    // ==============================
+    // 3. UTILIDADES GEO Y HORARIOS
+    // ==============================
+    function getStopById(id) {
+      return STOPS.find(s => s.id === id);
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function interpolateLatLng(stopA, stopB, t) {
+      return [
+        stopA.lat + (stopB.lat - stopA.lat) * t,
+        stopA.lng + (stopB.lng - stopA.lng) * t
+      ];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function getDayLabelEs() {
+      const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      return 'Hoy: ' + days[new Date().getDay()];
+    }
+
+    // ==============================
+    // 4. INICIALIZAR MAPA LEAFLET
+    // ==============================
+    const map = L.map('map', { zoomControl: true });
+    map.fitBounds(STOPS.map(st => [st.lat, st.lng]), { padding: [38, 38] });
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 18
+    }).addTo(map);
+
+    const routeLayersGroup = L.layerGroup().addTo(map);
+    const stopMarkers = {};
+    const busMarkers = {};
+    let userMarker = null;
+
+    function renderUserMarker() {
+      if (userMarker) map.removeLayer(userMarker);
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="w-4 h-4 rounded-full bg-emerald-500 border-2 border-white shadow-md"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+      userMarker = L.marker([state.userLocation.lat, state.userLocation.lng], { icon })
+        .addTo(map)
+        .bindTooltip('Tu ubicación', { direction: 'top' });
+    }
+
+    function renderStopsAndCorridors() {
+      routeLayersGroup.clearLayers();
+
+      // Dibujar líneas de corredores principales
+      const uniquePairs = new Set();
+      state.routes.forEach(r => {
+        const key = [r.from, r.to].sort().join('--');
+        if (uniquePairs.has(key)) return;
+        uniquePairs.add(key);
+        const s1 = getStopById(r.from);
+        const s2 = getStopById(r.to);
+        if (s1 && s2) {
+          L.polyline([[s1.lat, s1.lng], [s2.lat, s2.lng]], {
+            color: '#0284c7',
+            weight: 3,
+            opacity: 0.45,
+            dashArray: '6, 6'
+          }).addTo(routeLayersGroup);
+        }
+      });
+
+      // Marcadores de paradas
+      STOPS.forEach(stop => {
+        if (stopMarkers[stop.id]) {
+          map.removeLayer(stopMarkers[stop.id]);
+        }
+        const isSelected = stop.id === state.selectedStopId;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="flex flex-col items-center">
+            <div class="px-2 py-0.5 rounded-md text-[10px] font-bold shadow ${isSelected ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 border border-slate-300'} whitespace-nowrap mb-1">${stop.town}</div>
+            <div class="w-4 h-4 rounded-full ${isSelected ? 'bg-sky-500 ring-4 ring-sky-300/60' : 'bg-sky-700'} border-2 border-white shadow"></div>
+          </div>`,
+          iconSize: [80, 36],
+          iconAnchor: [40, 30]
+        });
+
+        const marker = L.marker([stop.lat, stop.lng], { icon }).addTo(map);
+        marker.on('click', () => {
+          selectStop(stop.id);
+        });
+        stopMarkers[stop.id] = marker;
+      });
+    }
+
+    function updateBusMarkers() {
+      state.simBuses.forEach(bus => {
+        const route = state.routes.find(r => r.id === bus.routeId);
+        if (!route) return;
+        const fromStop = getStopById(route.from);
+        const toStop = getStopById(route.to);
+        if (!fromStop || !toStop) return;
+
+        const pos = interpolateLatLng(fromStop, toStop, bus.progress);
+
+        if (!state.gpsOnline) {
+          if (busMarkers[bus.id]) {
+            map.removeLayer(busMarkers[bus.id]);
+            delete busMarkers[bus.id];
+          }
+          return;
+        }
+
+        const totalKm = haversineKm(fromStop.lat, fromStop.lng, toStop.lat, toStop.lng);
+        const remKm = totalKm * (1 - bus.progress);
+        const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="flex flex-col items-center">
+            <div class="bus-pulse w-7 h-7 rounded-full bg-amber-500 border-2 border-white shadow-lg flex items-center justify-center text-white text-[11px] font-extrabold">🚌</div>
+          </div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const tooltipText = `<b>${bus.code}</b><br>${route.name}<br>Llega a ${toStop.town} en ~${etaMin} min`;
+
+        if (busMarkers[bus.id]) {
+          busMarkers[bus.id].setLatLng(pos);
+          busMarkers[bus.id].setTooltipContent(tooltipText);
+        } else {
+          busMarkers[bus.id] = L.marker(pos, { icon, zIndexOffset: 500 })
+            .addTo(map)
+            .bindTooltip(tooltipText, { direction: 'top' });
+        }
+      });
+    }
+
+    // ==============================
+    // 5. DETALLE DE PARADA SELECCIONADA
+    // ==============================
+    function selectStop(stopId, panToStop = false) {
+      state.selectedStopId = stopId;
+      const stop = getStopById(stopId);
+      if (!stop) return;
+
+      renderStopsAndCorridors();
+      if (panToStop) {
+        map.setView([stop.lat, stop.lng], 11, { animate: true });
+      }
+
+      document.getElementById('stopTitle').textContent = stop.name;
+      document.getElementById('stopSubtitle').textContent = `${stop.ref}`;
+      const telBadge = document.getElementById('stopTelBadge');
+      telBadge.textContent = `Tel: ${stop.tel}`;
+      telBadge.classList.remove('hidden');
+      document.getElementById('currentDayLabel').textContent = getDayLabelEs();
+
+      // Buses en vivo que van hacia o salen desde esta parada
+      const liveBox = document.getElementById('stopLiveEtaBox');
+      const liveList = document.getElementById('stopLiveEtaList');
+      liveList.innerHTML = '';
+
+      if (state.gpsOnline) {
+        const approaching = state.simBuses.filter(b => {
+          const r = state.routes.find(rt => rt.id === b.routeId);
+          return r && (r.to === stopId || r.from === stopId);
+        });
+
+        if (approaching.length > 0) {
+          liveBox.classList.remove('hidden');
+          approaching.forEach(bus => {
+            const r = state.routes.find(rt => rt.id === bus.routeId);
+            const fromS = getStopById(r.from);
+            const toS = getStopById(r.to);
+            const totalKm = haversineKm(fromS.lat, fromS.lng, toS.lat, toS.lng);
+            let statusHtml = '';
+            if (r.to === stopId) {
+              const remKm = totalKm * (1 - bus.progress);
+              const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
+              statusHtml = `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Viene en viaje • ~${etaMin} min (${remKm.toFixed(1)} km)</span>`;
+            } else {
+              const traveledKm = totalKm * bus.progress;
+              statusHtml = `<span class="text-xs font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Ya salió hace ${traveledKm.toFixed(1)} km</span>`;
+            }
+            const item = document.createElement('div');
+            item.className = 'flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sky-100';
+            item.innerHTML = `
+              <div>
+                <div class="text-xs font-bold text-slate-900">${r.name}</div>
+                <div class="text-[11px] text-slate-500">${bus.code}</div>
+              </div>
+              ${statusHtml}
+            `;
+            liveList.appendChild(item);
+          });
+        } else {
+          liveBox.classList.add('hidden');
+        }
+      } else {
+        liveBox.classList.remove('hidden');
+        liveList.innerHTML = `<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+          <strong>Sin señal GPS en ruta:</strong> Mostrando horarios fijos programados como respaldo.
+        </div>`;
+      }
+
+      // Horarios fijos desde esta parada
+      const schedList = document.getElementById('stopSchedulesList');
+      schedList.innerHTML = '';
+      const departingRoutes = state.routes.filter(r => r.from === stopId);
+
+      if (departingRoutes.length === 0) {
+        schedList.innerHTML = `<p class="text-xs text-slate-500 col-span-2">Esta localidad funciona como parada de llegada o paso intermedio en los recorridos cargados.</p>`;
+      } else {
+        departingRoutes.forEach(route => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5';
+          const timesBadges = route.times.map(t =>
+            `<span class="inline-flex items-center gap-1 text-[11px] bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-800">
+              ${t.time} hs <span class="text-[10px] font-normal text-slate-500">(${t.days})</span>
+            </span>`
+          ).join('');
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">${route.name}</span>
+              <span class="text-[10px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">${route.company}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${timesBadges}</div>
+          `;
+          schedList.appendChild(card);
+        });
+      }
+    }
+
+    // ==============================
+    // 6. PESTAÑA LÍNEA
+    // ==============================
+    function renderLinesTab() {
+      const container = document.getElementById('linesContainer');
+      const query = document.getElementById('lineSearchInput').value.trim().toLowerCase();
+      const dayFilter = document.getElementById('lineDayFilter').value;
+
+      const dayMatchMap = {
+        'LV': 'Lunes a Viernes',
+        'LS': 'Lunes a Sábado',
+        'SD': 'Sábado y Domingo',
+        'TD': 'Todos Los Días'
+      };
+
+      const filtered = state.routes.filter(r => {
+        const matchesText = r.name.toLowerCase().includes(query) || r.company.toLowerCase().includes(query);
+        if (!matchesText) return false;
+        if (dayFilter === 'ALL') return true;
+        return r.times.some(t => t.days === dayMatchMap[dayFilter] || t.days === 'Todos Los Días');
+      });
+
+      container.innerHTML = '';
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">No se encontraron líneas con ese filtro.</div>`;
+        return;
+      }
+
+      filtered.forEach(route => {
+        const liveBus = state.gpsOnline ? state.simBuses.find(b => b.routeId === route.id) : null;
+        const fromS = getStopById(route.from);
+        const toS = getStopById(route.to);
+        const distKm = haversineKm(fromS.lat, fromS.lng, toS.lat, toS.lng).toFixed(0);
+
+        const timesHtml = route.times.map(t => `
+          <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
+            <span class="font-bold text-slate-900">${t.time} hs</span>
+            <span class="text-slate-600">${t.days}</span>
+          </div>
+        `).join('');
+
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${route.color}"></span>
+                <h3 class="font-bold text-sm text-slate-900">${route.name}</h3>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">${route.company} • Tramo directo ~${distKm} km</p>
+            </div>
+            ${liveBus
+              ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0">● En ruta ahora</span>`
+              : `<span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full shrink-0">Horario fijo</span>`
+            }
+          </div>
+          <div class="bg-slate-50 rounded-xl px-3 py-2">${timesHtml}</div>
+          <div class="flex justify-end">
+            <button data-route-focus="${route.from}" class="btn-focus-map text-xs font-semibold text-sky-700 hover:text-sky-900 flex items-center gap-1">
+              Ver salida en el mapa →
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.btn-focus-map').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const stopId = btn.getAttribute('data-route-focus');
+          switchTab('mapa');
+          setTimeout(() => selectStop(stopId, true), 120);
+        });
+      });
+    }
+
+    // ==============================
+    // 7. PESTAÑA PARADA / DIRECCIÓN
+    // ==============================
+    function renderStopsTab() {
+      const container = document.getElementById('stopsDirectoryList');
+      const q = document.getElementById('stopSearchInput').value.trim().toLowerCase();
+
+      const enriched = STOPS.map(s => ({
+        ...s,
+        distKm: haversineKm(state.userLocation.lat, state.userLocation.lng, s.lat, s.lng)
+      }))
+      .filter(s =>
+        s.name.toLowerCase().includes(q) ||
+        s.town.toLowerCase().includes(q) ||
+        s.ref.toLowerCase().includes(q)
+      )
+      .sort((a, b) => a.distKm - b.distKm);
+
+      container.innerHTML = '';
+      if (enriched.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">No hay paradas que coincidan con "${q}".</div>`;
+        return;
+      }
+
+      enriched.forEach(stop => {
+        const departing = state.routes.filter(r => r.from === stop.id);
+        const arriving = state.routes.filter(r => r.to === stop.id);
+
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-2.5';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">${stop.name}</h3>
+              <p class="text-xs text-slate-500">${stop.ref}</p>
+            </div>
+            <span class="text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-full shrink-0">
+              a ${stop.distKm.toFixed(1)} km
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${departing.map(r => `<span class="text-[11px] bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md font-medium">Sale: ${r.name.split(' - ')[1]}</span>`).join('')}
+            ${arriving.map(r => `<span class="text-[11px] bg-slate-50 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-md">Llega desde: ${r.name.split(' - ')[0]}</span>`).join('')}
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-slate-500">Tel. terminal: ${stop.tel}</span>
+            <button data-stop-jump="${stop.id}" class="btn-jump-stop text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg transition">
+              Abrir en Mapa
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.btn-jump-stop').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const stopId = btn.getAttribute('data-stop-jump');
+          switchTab('mapa');
+          setTimeout(() => selectStop(stopId, true), 120);
+        });
+      });
+    }
+
+    // ==============================
+    // 8. MODO EMPRESA (HORARIOS FUERA DEL CÓDIGO)
+    // ==============================
+    function renderAdminModalList() {
+      const select = document.getElementById('adminRouteSelect');
+      const routeId = select.value;
+      const route = state.routes.find(r => r.id === routeId);
+      const list = document.getElementById('adminRouteTimesList');
+      list.innerHTML = '';
+
+      if (!route) return;
+      route.times.forEach((t, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs';
+        row.innerHTML = `
+          <div><strong class="text-slate-900">${t.time} hs</strong> <span class="text-slate-600">(${t.days})</span></div>
+          <button data-del-idx="${idx}" class="text-rose-600 hover:text-rose-800 font-semibold">Eliminar</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          route.times.splice(idx, 1);
+          saveRoutes(state.routes);
+          renderAdminModalList();
+          refreshAllViews();
+          showToast('Horario eliminado y actualizado en toda la app');
+        });
+        list.appendChild(row);
+      });
+    }
+
+    function initAdminModal() {
+      const select = document.getElementById('adminRouteSelect');
+      select.innerHTML = state.routes.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+      select.addEventListener('change', renderAdminModalList);
+      renderAdminModalList();
+    }
+
+    // ==============================
+    // 9. NAVEGACIÓN Y EVENTOS
+    // ==============================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['mapa', 'linea', 'parada'].forEach(t => {
+        const sec = document.getElementById('tab-' + t);
+        if (t === tabName) sec.classList.remove('hidden');
+        else sec.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isMe = btn.getAttribute('data-tab') === tabName;
+        btn.className = `tab-btn flex-1 flex flex-col items-center justify-center py-1 ${isMe ? 'text-sky-600 font-semibold' : 'text-slate-500 hover:text-slate-800 font-medium'}`;
+      });
+
+      if (tabName === 'mapa') {
+        setTimeout(() => map.invalidateSize(), 80);
+      } else if (tabName === 'linea') {
+        renderLinesTab();
+      } else if (tabName === 'parada') {
+        renderStopsTab();
+      }
+    }
+
+    function refreshAllViews() {
+      selectStop(state.selectedStopId, false);
+      renderLinesTab();
+      renderStopsTab();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    document.getElementById('lineSearchInput').addEventListener('input', renderLinesTab);
+    document.getElementById('lineDayFilter').addEventListener('change', renderLinesTab);
+    document.getElementById('stopSearchInput').addEventListener('input', renderStopsTab);
+    document.getElementById('btnClearStopSearch').addEventListener('click', () => {
+      document.getElementById('stopSearchInput').value = '';
+      renderStopsTab();
+    });
+
+    // Toggle GPS online/offline
+    document.getElementById('btnToggleSignal').addEventListener('click', () => {
+      state.gpsOnline = !state.gpsOnline;
+      const badge = document.getElementById('gpsStatusBadge');
+      const btn = document.getElementById('btnToggleSignal');
+      if (state.gpsOnline) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> GPS Ómnibus: En vivo (3 unidades)';
+        btn.textContent = 'Simular sin señal';
+        showToast('Señal GPS restaurada');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Sin señal: Modo horario fijo';
+        btn.textContent = 'Restaurar señal GPS';
+        showToast('Simulando pérdida de señal en ruta');
+      }
+      updateBusMarkers();
+      refreshAllViews();
+    });
+
+    // Geolocalización real del celular con respaldo
+    document.getElementById('btnLocateMe').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showToast('Usando ubicación demo: Terminal Río Branco');
+        map.setView([state.userLocation.lat, state.userLocation.lng], 12);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'Tu GPS actual' };
+          renderUserMarker();
+          map.setView([state.userLocation.lat, state.userLocation.lng], 12);
+          renderStopsTab();
+          showToast('Ubicación GPS actualizada');
+        },
+        () => {
+          renderUserMarker();
+          map.setView([state.userLocation.lat, state.userLocation.lng], 12);
+          showToast('GPS bloqueado en vista previa; centrado en Río Branco');
+        },
+        { timeout: 4000 }
+      );
+    });
+
+    // Modales Auth & Empresa
+    document.getElementById('btnGoogleAuth').addEventListener('click', () => {
+      document.getElementById('modalAuth').classList.remove('hidden');
+    });
+    document.getElementById('closeModalAuth').addEventListener('click', () => {
+      document.getElementById('modalAuth').classList.add('hidden');
+    });
+    document.getElementById('btnToggleAuthState').addEventListener('click', () => {
+      state.isLoggedIn = !state.isLoggedIn;
+      const dot = document.getElementById('authDot');
+      const lbl = document.getElementById('authLabel');
+      const btn = document.getElementById('btnToggleAuthState');
+      if (state.isLoggedIn) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        lbl.textContent = 'Cuenta Google';
+        btn.textContent = 'Cerrar sesión (simular)';
+        showToast('Sesión iniciada con Google');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        lbl.textContent = 'Ingresar';
+        btn.textContent = 'Ingresar con Google (simular)';
+        showToast('Sesión cerrada');
+      }
+      document.getElementById('modalAuth').classList.add('hidden');
+    });
+
+    document.getElementById('btnAdminModal').addEventListener('click', () => {
+      initAdminModal();
+      document.getElementById('modalAdmin').classList.remove('hidden');
+    });
+    document.getElementById('closeModalAdmin').addEventListener('click', () => {
+      document.getElementById('modalAdmin').classList.add('hidden');
+    });
+    document.getElementById('btnAdminAddTime').addEventListener('click', () => {
+      const routeId = document.getElementById('adminRouteSelect').value;
+      const timeVal = document.getElementById('adminTimeInput').value;
+      const daysVal = document.getElementById('adminDaysSelect').value;
+      if (!timeVal) return;
+      const route = state.routes.find(r => r.id === routeId);
+      if (route) {
+        route.times.push({ time: timeVal, days: daysVal });
+        route.times.sort((a, b) => a.time.localeCompare(b.time));
+        saveRoutes(state.routes);
+        renderAdminModalList();
+        refreshAllViews();
+        showToast(`Horario ${timeVal} hs agregado a ${route.name}`);
+      }
+    });
+    document.getElementById('btnAdminReset').addEventListener('click', () => {
+      state.routes = JSON.parse(JSON.stringify(DEFAULT_ROUTES));
+      saveRoutes(state.routes);
+      renderAdminModalList();
+      refreshAllViews();
+      showToast('Horarios originales de La Flotta restaurados');
+    });
+
+    // ==============================
+    // 10. BUCLE DE SIMULACIÓN EN VIVO
+    // ==============================
+    renderUserMarker();
+    selectStop('rio_branco', false);
+    updateBusMarkers();
+    renderLinesTab();
+    renderStopsTab();
+
+    setInterval(() => {
+      state.simBuses.forEach(bus => {
+        bus.progress += 0.004;
+        if (bus.progress >= 1) bus.progress = 0.05;
+      });
+      updateBusMarkers();
+      if (state.activeTab === 'mapa' && state.gpsOnline) {
+        // Actualizar solo ETA sin reconstruir el mapa entero
+        const stop = getStopById(state.selectedStopId);
+        if (stop) {
+          const approaching = state.simBuses.filter(b => {
+            const r = state.routes.find(rt => rt.id === b.routeId);
+            return r && (r.to === stop.id || r.from === stop.id);
+          });
+          if (approaching.length > 0) {
+            const liveList = document.getElementById('stopLiveEtaList');
+            liveList.innerHTML = '';
+            approaching.forEach(bus => {
+              const r = state.routes.find(rt => rt.id === bus.routeId);
+              const fromS = getStopById(r.from);
+              const toS = getStopById(r.to);
+              const totalKm = haversineKm(fromS.lat, fromS.lng, toS.lat, toS.lng);
+              let statusHtml = '';
+              if (r.to === stop.id) {
+                const remKm = totalKm * (1 - bus.progress);
+                const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
+                statusHtml = `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Viene en viaje • ~${etaMin} min (${remKm.toFixed(1)} km)</span>`;
+              } else {
+                const traveledKm = totalKm * bus.progress;
+                statusHtml = `<span class="text-xs font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Ya salió hace ${traveledKm.toFixed(1)} km</span>`;
+              }
+              const item = document.createElement('div');
+              item.className = 'flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sky-100';
+              item.innerHTML = `
+                <div>
+                  <div class="text-xs font-bold text-slate-900">${r.name}</div>
+                  <div class="text-[11px] text-slate-500">${bus.code}</div>
+                </div>
+                ${statusHtml}
+              `;
+              liveList.appendChild(item);
+            });
+          }
+        }
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
