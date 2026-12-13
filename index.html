@@ -50,7 +50,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1">
             <h1 class="font-bold text-sm sm:text-lg leading-tight whitespace-nowrap">CerroLargo Bus</h1>
-            <span class="hidden sm:inline text-[10px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded-md border border-sky-400/30">PWA</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded-md border border-sky-400/30">v2.2</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -465,9 +465,17 @@
           pairs.push([r.from, r.to]);
         }
       });
-      await Promise.all(pairs.map(([a, b]) => fetchOSRMCorridor(a, b)));
-      renderStopsAndCorridors();
-      updateBusMarkers();
+      let fetchedCount = 0;
+      for (const [a, b] of pairs) {
+        await fetchOSRMCorridor(a, b);
+        if (state.roadGeometries[getCorridorKey(a, b)]) fetchedCount++;
+        renderStopsAndCorridors();
+        updateBusMarkers();
+        await new Promise(res => setTimeout(res, 150));
+      }
+      if (fetchedCount === 0) {
+        showToast('No se pudo cargar traza vial OSRM; usando líneas base');
+      }
     }
 
     function getPathTotalKm(coords) {
