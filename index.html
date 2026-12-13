@@ -41,33 +41,34 @@
 
     <!-- Top Header -->
     <header class="bg-gradient-to-r from-slate-900 via-sky-900 to-sky-800 text-white px-4 py-3 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-md">
-      <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
         <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
           <svg class="w-4 h-4 sm:w-5 sm:h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 10h16M5 18h14a2 2 0 002-2V7a4 4 0 00-4-4H7a4 4 0 00-4 4v9a2 2 0 002 2zm2 0v2m10-2v2" />
           </svg>
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1">
-            <h1 class="font-bold text-sm sm:text-lg leading-tight whitespace-nowrap">CerroLargo Bus</h1>
-            <span class="text-[10px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded-md border border-sky-400/30">v2.2</span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v2.3</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btnAdminModal" class="text-xs font-medium bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5" title="Simular edición de horarios por la empresa">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnAdminModal" class="text-[11px] sm:text-xs font-medium bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 px-2 sm:px-2.5 py-1.5 rounded-lg transition flex items-center gap-1" title="Simular edición de horarios por la empresa">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
           </svg>
           <span class="hidden sm:inline">Modo Empresa</span>
           <span class="sm:hidden">Empresa</span>
         </button>
 
-        <button id="btnGoogleAuth" class="text-xs font-semibold bg-white text-slate-800 hover:bg-slate-100 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-          <span id="authDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="authLabel">Cuenta Google</span>
+        <button id="btnGoogleAuth" class="text-[11px] sm:text-xs font-semibold bg-white text-slate-800 hover:bg-slate-100 px-2 sm:px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+          <span id="authDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="authLabel" class="hidden sm:inline">Cuenta Google</span>
+          <span class="sm:hidden">Google</span>
         </button>
       </div>
     </header>
@@ -375,6 +376,7 @@
       followUser: false,
       geoWatchId: null,
       selectedBusId: null,
+      selectedRouteId: null,
       roadGeometries: {},
       simBuses: [
         { id: 'bus-101', code: 'Coche 14 • La Flotta', routeId: 'melo-rb', progress: 0.35, speedKmh: 72 },
@@ -585,7 +587,7 @@
 
       // Dibujar líneas reales por carretera de los corredores
       const selectedBus = state.selectedBusId ? state.simBuses.find(b => b.id === state.selectedBusId) : null;
-      const selectedRouteId = selectedBus ? selectedBus.routeId : null;
+      const selectedRouteId = selectedBus ? selectedBus.routeId : state.selectedRouteId;
 
       const uniquePairs = new Set();
       state.routes.forEach(r => {
@@ -641,7 +643,64 @@
       });
     }
 
+    function selectRouteCorridor(routeId) {
+      const liveBus = state.gpsOnline ? state.simBuses.find(b => b.routeId === routeId) : null;
+      if (liveBus) {
+        selectBus(liveBus.id);
+        return;
+      }
+      const route = state.routes.find(r => r.id === routeId);
+      if (!route) return;
+      state.selectedBusId = null;
+      state.selectedRouteId = routeId;
+      const fromStop = getStopById(route.from);
+      const toStop = getStopById(route.to);
+      const coords = getRoutePathCoords(route.from, route.to);
+      const totalKm = getPathTotalKm(coords);
+
+      renderStopsAndCorridors();
+      if (coords.length > 1) {
+        map.fitBounds(coords, { padding: [45, 45], animate: true });
+      }
+
+      document.getElementById('stopTitle').textContent = `Recorrido: ${route.name}`;
+      document.getElementById('stopSubtitle').textContent = `${fromStop.town} → ${toStop.town} (${totalKm.toFixed(1)} km por carretera)`;
+      const telBadge = document.getElementById('stopTelBadge');
+      telBadge.textContent = route.company;
+      telBadge.classList.remove('hidden');
+
+      const liveBox = document.getElementById('stopLiveEtaBox');
+      const liveList = document.getElementById('stopLiveEtaList');
+      liveBox.classList.remove('hidden');
+      liveList.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2.5 rounded-lg border border-sky-200">
+          <div class="text-xs text-slate-700">Sin unidad transmitiendo en este momento. Mostrando traza y horarios fijos.</div>
+          <button id="btnClearRouteHighlight" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md transition">
+            Ver todas las rutas
+          </button>
+        </div>
+      `;
+      document.getElementById('btnClearRouteHighlight').addEventListener('click', () => {
+        state.selectedRouteId = null;
+        selectStop(state.selectedStopId, false);
+      });
+
+      const schedList = document.getElementById('stopSchedulesList');
+      schedList.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5 sm:col-span-2';
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-900">Horarios oficiales de ${route.name}</span>
+          <span class="text-[10px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">${route.company}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${route.times.map(t => `<span class="text-[11px] bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-800">${t.time} hs <span class="font-normal text-slate-500">(${t.days})</span></span>`).join('')}</div>
+      `;
+      schedList.appendChild(card);
+    }
+
     function selectBus(busId) {
+      state.selectedRouteId = null;
       state.selectedBusId = busId;
       const bus = state.simBuses.find(b => b.id === busId);
       if (!bus) return;
@@ -752,6 +811,7 @@
     // ==============================
     function selectStop(stopId, panToStop = false) {
       state.selectedBusId = null;
+      state.selectedRouteId = null;
       state.selectedStopId = stopId;
       const stop = getStopById(stopId);
       if (!stop) return;
@@ -1087,11 +1147,19 @@
         return;
       }
 
-      filtered.forEach(route => {
+      // Ordenar primero las líneas que tienen un ómnibus en ruta ahora
+      const sorted = [...filtered].sort((a, b) => {
+        const aLive = state.gpsOnline && state.simBuses.some(bus => bus.routeId === a.id) ? 1 : 0;
+        const bLive = state.gpsOnline && state.simBuses.some(bus => bus.routeId === b.id) ? 1 : 0;
+        return bLive - aLive;
+      });
+
+      sorted.forEach(route => {
         const liveBus = state.gpsOnline ? state.simBuses.find(b => b.routeId === route.id) : null;
         const fromS = getStopById(route.from);
         const toS = getStopById(route.to);
-        const distKm = haversineKm(fromS.lat, fromS.lng, toS.lat, toS.lng).toFixed(0);
+        const coords = getRoutePathCoords(route.from, route.to);
+        const distKm = getPathTotalKm(coords).toFixed(0);
 
         const timesHtml = route.times.map(t => `
           <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
@@ -1101,7 +1169,7 @@
         `).join('');
 
         const card = document.createElement('div');
-        card.className = 'bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3';
+        card.className = `cursor-pointer bg-white border ${liveBus ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-slate-200'} hover:border-sky-400 rounded-2xl p-4 shadow-xs space-y-3 transition active:scale-[0.99]`;
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -1109,29 +1177,25 @@
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${route.color}"></span>
                 <h3 class="font-bold text-sm text-slate-900">${route.name}</h3>
               </div>
-              <p class="text-[11px] text-slate-500 mt-0.5">${route.company} • Tramo directo ~${distKm} km</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">${route.company} • Recorrido ~${distKm} km${liveBus ? ` • ${liveBus.code}` : ''}</p>
             </div>
             ${liveBus
-              ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0">● En ruta ahora</span>`
+              ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0 animate-pulse">● En ruta ahora</span>`
               : `<span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full shrink-0">Horario fijo</span>`
             }
           </div>
           <div class="bg-slate-50 rounded-xl px-3 py-2">${timesHtml}</div>
           <div class="flex justify-end">
-            <button data-route-focus="${route.from}" class="btn-focus-map text-xs font-semibold text-sky-700 hover:text-sky-900 flex items-center gap-1">
-              Ver salida en el mapa →
-            </button>
+            <span class="text-xs font-semibold ${liveBus ? 'text-emerald-700' : 'text-sky-700'} flex items-center gap-1">
+              ${liveBus ? 'Seguir ómnibus en el mapa →' : 'Ver recorrido en el mapa →'}
+            </span>
           </div>
         `;
-        container.appendChild(card);
-      });
-
-      container.querySelectorAll('.btn-focus-map').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const stopId = btn.getAttribute('data-route-focus');
+        card.addEventListener('click', () => {
           switchTab('mapa');
-          setTimeout(() => selectStop(stopId, true), 120);
+          setTimeout(() => selectRouteCorridor(route.id), 140);
         });
+        container.appendChild(card);
       });
     }
 
