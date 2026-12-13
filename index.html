@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -338,7 +339,9 @@
       activeTab: 'mapa',
       gpsOnline: true,
       isLoggedIn: true,
-      userLocation: { lat: -32.5931, lng: -53.3788, label: 'Río Branco (Centro)' },
+      userLocation: { lat: -32.5931, lng: -53.3788, accuracy: null, label: 'Río Branco (Centro)' },
+      followUser: false,
+      geoWatchId: null,
       simBuses: [
         { id: 'bus-101', code: 'Coche 14 • La Flotta', routeId: 'melo-rb', progress: 0.35, speedKmh: 72 },
         { id: 'bus-102', code: 'Coche 08 • La Flotta', routeId: 'rb-lm', progress: 0.45, speedKmh: 60 },
@@ -386,7 +389,13 @@
     // ==============================
     // 4. INICIALIZAR MAPA LEAFLET
     // ==============================
-    const map = L.map('map', { zoomControl: true });
+    const map = L.map('map', {
+      zoomControl: true,
+      rotate: true,
+      touchRotate: true,
+      rotateControl: { closeOnZeroBearing: false }
+    });
+    map.on('dragstart', () => { state.followUser = false; });
     map.fitBounds(STOPS.map(st => [st.lat, st.lng]), { padding: [38, 38] });
 
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
@@ -398,18 +407,36 @@
     const stopMarkers = {};
     const busMarkers = {};
     let userMarker = null;
+    let userAccuracyCircle = null;
 
     function renderUserMarker() {
-      if (userMarker) map.removeLayer(userMarker);
-      const icon = L.divIcon({
-        className: '',
-        html: `<div class="w-4 h-4 rounded-full bg-emerald-500 border-2 border-white shadow-md"></div>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8]
-      });
-      userMarker = L.marker([state.userLocation.lat, state.userLocation.lng], { icon })
-        .addTo(map)
-        .bindTooltip('Tu ubicación', { direction: 'top' });
+      const pos = [state.userLocation.lat, state.userLocation.lng];
+      if (userMarker) {
+        userMarker.setLatLng(pos);
+      } else {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="w-4 h-4 rounded-full bg-emerald-500 border-2 border-white shadow-md ring-4 ring-emerald-400/35"></div>`,
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+        userMarker = L.marker(pos, { icon, zIndexOffset: 600 })
+          .addTo(map)
+          .bindTooltip('Tu ubicación en vivo', { direction: 'top' });
+      }
+      if (state.userLocation.accuracy && state.userLocation.accuracy < 2000) {
+        if (userAccuracyCircle) {
+          userAccuracyCircle.setLatLng(pos).setRadius(state.userLocation.accuracy);
+        } else {
+          userAccuracyCircle = L.circle(pos, {
+            radius: state.userLocation.accuracy,
+            color: '#10b981',
+            weight: 1,
+            fillColor: '#10b981',
+            fillOpacity: 0.12
+          }).addTo(map);
+        }
+      }
     }
 
     function renderStopsAndCorridors() {
@@ -835,29 +862,57 @@
       refreshAllViews();
     });
 
-    // Geolocalización real del celular con respaldo
-    document.getElementById('btnLocateMe').addEventListener('click', () => {
+    // Geolocalización continua en tiempo real (watchPosition)
+    function startLiveGeolocation(centerNow = false) {
       if (!navigator.geolocation) {
-        showToast('Usando ubicación demo: Terminal Río Branco');
-        map.setView([state.userLocation.lat, state.userLocation.lng], 12);
+        if (centerNow) {
+          showToast('Usando ubicación demo: Terminal Río Branco');
+          map.setView([state.userLocation.lat, state.userLocation.lng], 12);
+        }
         return;
       }
-      navigator.geolocation.getCurrentPosition(
+      if (centerNow) {
+        state.followUser = true;
+      }
+      if (state.geoWatchId !== null) {
+        if (centerNow) {
+          map.setView([state.userLocation.lat, state.userLocation.lng], Math.max(map.getZoom(), 14), { animate: true });
+          showToast('Siguiendo tu ubicación en tiempo real');
+        }
+        return;
+      }
+      state.geoWatchId = navigator.geolocation.watchPosition(
         pos => {
-          state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'Tu GPS actual' };
+          const isFirstFix = state.userLocation.label !== 'Tu GPS en vivo';
+          state.userLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            label: 'Tu GPS en vivo'
+          };
           renderUserMarker();
-          map.setView([state.userLocation.lat, state.userLocation.lng], 12);
-          renderStopsTab();
-          showToast('Ubicación GPS actualizada');
+          if (state.followUser || isFirstFix && centerNow) {
+            map.setView([state.userLocation.lat, state.userLocation.lng], Math.max(map.getZoom(), 14), { animate: true });
+          }
+          if (state.activeTab === 'parada') renderStopsTab();
         },
         () => {
-          renderUserMarker();
-          map.setView([state.userLocation.lat, state.userLocation.lng], 12);
-          showToast('GPS bloqueado en vista previa; centrado en Río Branco');
+          if (centerNow) {
+            renderUserMarker();
+            map.setView([state.userLocation.lat, state.userLocation.lng], 12);
+            showToast('Activá el permiso de GPS en Chrome para seguimiento en vivo');
+          }
         },
-        { timeout: 4000 }
+        { enableHighAccuracy: true, maximumAge: 1500, timeout: 10000 }
       );
+    }
+
+    document.getElementById('btnLocateMe').addEventListener('click', () => {
+      startLiveGeolocation(true);
     });
+
+    // Iniciar escucha de GPS automáticamente al abrir la app
+    startLiveGeolocation(false);
 
     // Modales Auth & Empresa
     document.getElementById('btnGoogleAuth').addEventListener('click', () => {
