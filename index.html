@@ -50,7 +50,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v2.6</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v2.9</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -383,12 +383,21 @@
     // ==============================
     const DEFAULT_STOPS = [
       { id: 'melo', name: 'Terminal Melo (Local 6)', town: 'Melo', lat: -32.3681, lng: -54.1697, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 / Ruta 26' },
-      { id: 'rio_branco', name: 'Terminal Río Branco (Shopping Panda)', town: 'Río Branco', lat: -32.5931, lng: -53.3788, tel: '4675 2665', ref: 'Av. Centenario y Juanita Arismendi (Acceso Puente)' },
+      { id: 'rio_branco', name: 'Terminal Río Branco (Shopping Panda)', town: 'Río Branco', lat: -32.58107, lng: -53.377029, tel: '4675 2665', ref: 'Av. Centenario y Juanita Arismendi (Shopping Panda)' },
       { id: 'lago_merin', name: 'Balneario Lago Merín', town: 'Lago Merín', lat: -32.7432, lng: -53.2615, tel: '4675 2665', ref: 'Parador Principal / Rambla Laguna Merín' },
       { id: 'acegua', name: 'Aceguá (Frontera)', town: 'Aceguá', lat: -31.8722, lng: -54.1645, tel: '4642 7668', ref: 'Ruta 8 extremo norte / Aduana' },
       { id: 'fraile_muerto', name: 'Fraile Muerto', town: 'Fraile Muerto', lat: -32.5167, lng: -54.5167, tel: '4642 7668', ref: 'Ruta 7 / Centro Urbano' },
       { id: 'santa_clara', name: 'Santa Clara de Olimar', town: 'Santa Clara', lat: -32.9167, lng: -54.9500, tel: '4642 7668', ref: 'Ruta 7 / Plaza Central' },
-      { id: 'noblia', name: 'Isidoro Noblía', town: 'Noblía', lat: -31.9667, lng: -54.1167, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 km 445' }
+      { id: 'noblia', name: 'Isidoro Noblía', town: 'Noblía', lat: -31.9667, lng: -54.1167, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 km 445' },
+      { id: 'paso_frontera', name: 'Paso de Frontera (Aduana)', town: 'Paso de Frontera', lat: -32.601852, lng: -53.40166, tel: '4675 2665', ref: 'Ruta 26 / Aduana', servesRoutes: ['melo-rb', 'rb-melo', 'melo-lm', 'lm-melo'] },
+      { id: 'santos_cuadros_1', name: 'Santos Cuadros (hacia Río Branco)', town: 'Santos Cuadros', lat: -32.599955, lng: -53.393456, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cno. Gervasio Porto (llegada)', servesRoutes: ['melo-rb', 'melo-lm'] },
+      { id: 'santos_cuadros_2', name: 'Santos Cuadros (hacia Melo)', town: 'Santos Cuadros', lat: -32.600066, lng: -53.393369, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cno. Gervasio Porto (salida)', servesRoutes: ['rb-melo', 'lm-melo'] },
+      { id: 'ancap_calle1', name: 'Ancap (esq. Calle 1)', town: 'Ancap (Calle 1)', lat: -32.596265, lng: -53.387194, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Calle 1', servesRoutes: ['melo-rb', 'lm-rb', 'melo-lm'] },
+      { id: 'ancap_cerrito', name: 'Ancap (esq. Cerrito)', town: 'Ancap (Cerrito)', lat: -32.596442, lng: -53.387227, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cerrito', servesRoutes: ['rb-melo', 'rb-lm', 'lm-melo'] },
+      { id: 'plazoleta_liceo', name: 'Plazoleta Liceo', town: 'Plazoleta Liceo', lat: -32.596865, lng: -53.385309, tel: '4675 2665', ref: 'Bv. Aparicio Saravia / Zona Liceo', servesRoutes: ['melo-rb', 'rb-melo', 'rb-lm', 'lm-rb'] },
+      { id: 'afe_rb', name: 'AFE', town: 'AFE', lat: -32.599016, lng: -53.381992, tel: '4675 2665', ref: 'Vapor Cebollatí esq. Manuel Oribe', servesRoutes: ['rb-lm', 'lm-rb', 'melo-lm', 'lm-melo'] },
+      { id: 'camino_tropas_1', name: 'Camino de las Tropas (hacia Lago Merín)', town: 'Camino de las Tropas', lat: -32.603691, lng: -53.376424, tel: '4675 2665', ref: 'Vapor Cebollatí esq. Camino de las Tropas (salida)', servesRoutes: ['rb-lm', 'melo-lm'] },
+      { id: 'camino_tropas_2', name: 'Camino de las Tropas (hacia Río Branco)', town: 'Camino de las Tropas', lat: -32.603718, lng: -53.376234, tel: '4675 2665', ref: 'Vapor Cebollatí esq. Camino de las Tropas (llegada)', servesRoutes: ['lm-rb', 'lm-melo'] }
     ];
 
     const DEFAULT_ROUTES = [
@@ -408,7 +417,7 @@
     ];
 
     const STORAGE_KEY = 'cerrolargo_bus_routes_v1';
-    const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v1';
+    const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v3';
 
     function loadStops() {
       try {
@@ -425,14 +434,14 @@
     }
 
     let STOPS = loadStops();
-    const WAYPOINTS_STORAGE_KEY = 'cerrolargo_bus_waypoints_v1';
+    const WAYPOINTS_STORAGE_KEY = 'cerrolargo_bus_waypoints_v2';
 
     function loadWaypoints() {
       try {
         const saved = localStorage.getItem(WAYPOINTS_STORAGE_KEY);
         if (saved) return JSON.parse(saved);
       } catch (e) {}
-      return {};
+      return { rio_branco_access: { lat: -32.58211, lng: -53.379848 } };
     }
 
     function saveWaypoints(wpData) {
@@ -498,7 +507,7 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    const ROAD_CACHE_KEY = 'cerrolargo_road_geom_v1';
+    const ROAD_CACHE_KEY = 'cerrolargo_road_geom_v2';
 
     function loadRoadCache() {
       try {
@@ -538,15 +547,24 @@
       const b = getStopById(toId);
       if (!a || !b) return;
       try {
-        const wp = CORRIDOR_WAYPOINTS['rio_branco_access'];
-        let coordsParam = `${a.lng},${a.lat};${b.lng},${b.lat}`;
-        if (wp && (fromId === 'rio_branco' || toId === 'rio_branco')) {
-          if (fromId === 'rio_branco') {
-            coordsParam = `${a.lng},${a.lat};${wp.lng},${wp.lat};${b.lng},${b.lat}`;
-          } else {
-            coordsParam = `${a.lng},${a.lat};${wp.lng},${wp.lat};${b.lng},${b.lat}`;
-          }
+        const wp = CORRIDOR_WAYPOINTS['rio_branco_access'] || { lat: -32.58211, lng: -53.379848 };
+        let pts = [[a.lng, a.lat]];
+        // Trazado exacto en Río Branco según corredor
+        if (fromId === 'rio_branco' && toId === 'melo') {
+          pts.push([wp.lng, wp.lat], [-53.387227, -32.596442], [-53.40166, -32.601852]);
+        } else if (fromId === 'melo' && toId === 'rio_branco') {
+          pts.push([-53.40166, -32.601852], [-53.387227, -32.596442], [wp.lng, wp.lat]);
+        } else if (fromId === 'rio_branco' && toId === 'lago_merin') {
+          pts.push([wp.lng, wp.lat], [-53.387227, -32.596442], [-53.381992, -32.599016], [-53.376234, -32.603718]);
+        } else if (fromId === 'lago_merin' && toId === 'rio_branco') {
+          pts.push([-53.376234, -32.603718], [-53.381992, -32.599016], [-53.387227, -32.596442], [wp.lng, wp.lat]);
+        } else if (fromId === 'melo' && toId === 'lago_merin') {
+          pts.push([-53.40166, -32.601852], [-53.387227, -32.596442], [wp.lng, wp.lat], [-53.377029, -32.58107], [wp.lng, wp.lat], [-53.387227, -32.596442], [-53.381992, -32.599016], [-53.376234, -32.603718]);
+        } else if (fromId === 'lago_merin' && toId === 'melo') {
+          pts.push([-53.376234, -32.603718], [-53.381992, -32.599016], [-53.387227, -32.596442], [wp.lng, wp.lat], [-53.377029, -32.58107], [wp.lng, wp.lat], [-53.387227, -32.596442], [-53.40166, -32.601852]);
         }
+        pts.push([b.lng, b.lat]);
+        const coordsParam = pts.map(pt => `${pt[0]},${pt[1]}`).join(';');
         const url = `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`;
         const res = await fetch(url);
         if (!res.ok) return;
@@ -583,6 +601,10 @@
       if (fetchedCount === 0) {
         showToast('No se pudo cargar traza vial OSRM; usando líneas base');
       }
+      if (!state.selectedBusId && !state.selectedRouteId) {
+        selectStop(state.selectedStopId, false);
+      }
+      renderStopsTab();
     }
 
     function getPathTotalKm(coords) {
@@ -619,6 +641,87 @@
         acc += segLens[i];
       }
       return coords[coords.length - 1];
+    }
+
+    function projectStopOntoPath(stop, coords) {
+      if (!coords || coords.length < 2) return { distKm: Infinity, progress: 0 };
+      let totalKm = 0;
+      const segLens = [];
+      for (let i = 1; i < coords.length; i++) {
+        const d = haversineKm(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+        segLens.push(d);
+        totalKm += d;
+      }
+      if (totalKm === 0) return { distKm: haversineKm(stop.lat, stop.lng, coords[0][0], coords[0][1]), progress: 0 };
+
+      let bestDist = Infinity;
+      let bestDistAlong = 0;
+      let acc = 0;
+
+      for (let i = 0; i < segLens.length; i++) {
+        const ax = coords[i][0], ay = coords[i][1];
+        const bx = coords[i + 1][0], by = coords[i + 1][1];
+        const dx = bx - ax, dy = by - ay;
+        const lenSq = dx * dx + dy * dy;
+        let t = 0;
+        if (lenSq > 0) {
+          t = ((stop.lat - ax) * dx + (stop.lng - ay) * dy) / lenSq;
+          t = Math.max(0, Math.min(1, t));
+        }
+        const px = ax + t * dx;
+        const py = ay + t * dy;
+        const dKm = haversineKm(stop.lat, stop.lng, px, py);
+        if (dKm < bestDist) {
+          bestDist = dKm;
+          bestDistAlong = acc + t * segLens[i];
+        }
+        acc += segLens[i];
+      }
+      return { distKm: bestDist, progress: bestDistAlong / totalKm };
+    }
+
+    function getStopPassagesForRoute(stop, route) {
+      const coords = getRoutePathCoords(route.from, route.to);
+      const totalDur = Math.max(20, Math.round((getPathTotalKm(coords) / 65) * 60));
+      let progress = 0;
+      let matches = false;
+
+      if (route.from === stop.id) {
+        matches = true;
+        progress = 0;
+      } else if (route.to === stop.id) {
+        matches = true;
+        progress = 1;
+      } else {
+        const proj = projectStopOntoPath(stop, coords);
+        if ((stop.servesRoutes && stop.servesRoutes.includes(route.id)) || proj.distKm <= 2.0) {
+          matches = true;
+          progress = proj.progress;
+        }
+      }
+      if (!matches) return null;
+
+      const offsetMin = Math.round(progress * totalDur);
+      return {
+        route,
+        isOrigin: route.from === stop.id,
+        isDest: route.to === stop.id,
+        offsetMin,
+        times: route.times.map(t => ({
+          originTime: t.time,
+          estTime: minToTime(timeToMin(t.time) + offsetMin),
+          days: t.days
+        }))
+      };
+    }
+
+    function getRoutesPassingStop(stop) {
+      const list = [];
+      state.routes.forEach(r => {
+        const info = getStopPassagesForRoute(stop, r);
+        if (info) list.push(info);
+      });
+      return list;
     }
 
     function showToast(msg) {
@@ -1007,27 +1110,32 @@
         </div>`;
       }
 
-      // Horarios fijos desde esta parada
+      // Horarios estimados de pasada / llegada en esta parada (automático para todas y nuevas paradas)
       const schedList = document.getElementById('stopSchedulesList');
       schedList.innerHTML = '';
-      const departingRoutes = state.routes.filter(r => r.from === stopId);
+      const passingRoutes = getRoutesPassingStop(stop);
 
-      if (departingRoutes.length === 0) {
-        schedList.innerHTML = `<p class="text-xs text-slate-500 col-span-2">Esta localidad funciona como parada de llegada o paso intermedio en los recorridos cargados.</p>`;
+      if (passingRoutes.length === 0) {
+        schedList.innerHTML = `<p class="text-xs text-slate-500 col-span-2">No hay recorridos a menos de 2 km de esta parada. Probá ubicarla sobre una ruta activa.</p>`;
       } else {
-        departingRoutes.forEach(route => {
+        passingRoutes.forEach(info => {
+          const { route, isOrigin, isDest, offsetMin, times } = info;
           const card = document.createElement('div');
           card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5';
-          const timesBadges = route.times.map(t =>
+          const roleTag = isOrigin
+            ? 'Salida desde terminal'
+            : (isDest ? `Llegada est. (+${offsetMin} min)` : `Pasa por aquí (+${offsetMin} min desde salida)`);
+          const timesBadges = times.map(t =>
             `<span class="inline-flex items-center gap-1 text-[11px] bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-800">
-              ${t.time} hs <span class="text-[10px] font-normal text-slate-500">(${t.days})</span>
+              ${isOrigin ? t.originTime : '~' + t.estTime} hs <span class="text-[10px] font-normal text-slate-500">(${t.days})</span>
             </span>`
           ).join('');
           card.innerHTML = `
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-slate-900">${route.name}</span>
-              <span class="text-[10px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">${route.company}</span>
+              <span class="text-[10px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded shrink-0">${route.company}</span>
             </div>
+            <p class="text-[10px] text-slate-500">${roleTag}</p>
             <div class="flex flex-wrap gap-1.5">${timesBadges}</div>
           `;
           schedList.appendChild(card);
@@ -1355,8 +1463,7 @@
       }
 
       enriched.forEach(stop => {
-        const departing = state.routes.filter(r => r.from === stop.id);
-        const arriving = state.routes.filter(r => r.to === stop.id);
+        const passing = getRoutesPassingStop(stop);
 
         const card = document.createElement('div');
         card.className = 'bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-2.5';
@@ -1371,8 +1478,11 @@
             </span>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            ${departing.map(r => `<span class="text-[11px] bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md font-medium">Sale: ${r.name.split(' - ')[1]}</span>`).join('')}
-            ${arriving.map(r => `<span class="text-[11px] bg-slate-50 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-md">Llega desde: ${r.name.split(' - ')[0]}</span>`).join('')}
+            ${passing.map(info => {
+              const nextT = info.times[0];
+              const tLbl = nextT ? (info.isOrigin ? nextT.originTime : '~' + nextT.estTime) + ' hs' : '';
+              return `<span class="text-[11px] bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md font-medium">${info.route.name}${tLbl ? ' • ' + tLbl : ''}</span>`;
+            }).join('')}
           </div>
           <div class="flex items-center justify-between pt-1">
             <span class="text-[11px] text-slate-500">Tel. terminal: ${stop.tel}</span>
