@@ -50,7 +50,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v2.9</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v3.1</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -100,7 +100,7 @@
       <!-- TAB 1: MAPA -->
       <section id="tab-mapa" class="flex-1 flex flex-col">
         <div class="relative w-full">
-          <div id="map" class="w-full" style="height: 430px;"></div>
+          <div id="map" class="w-full h-[330px] sm:h-[420px]"></div>
 
           <!-- Floating Pick-Stop Banner (hidden unless Admin pick mode is active) -->
           <div id="pickStopBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[450] bg-amber-500 text-slate-950 px-3.5 py-2 rounded-xl shadow-lg border border-amber-300 flex items-center gap-2 text-xs font-bold whitespace-nowrap">
@@ -390,10 +390,10 @@
       { id: 'santa_clara', name: 'Santa Clara de Olimar', town: 'Santa Clara', lat: -32.9167, lng: -54.9500, tel: '4642 7668', ref: 'Ruta 7 / Plaza Central' },
       { id: 'noblia', name: 'Isidoro Noblía', town: 'Noblía', lat: -31.9667, lng: -54.1167, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 km 445' },
       { id: 'paso_frontera', name: 'Paso de Frontera (Aduana)', town: 'Paso de Frontera', lat: -32.601852, lng: -53.40166, tel: '4675 2665', ref: 'Ruta 26 / Aduana', servesRoutes: ['melo-rb', 'rb-melo', 'melo-lm', 'lm-melo'] },
-      { id: 'santos_cuadros_1', name: 'Santos Cuadros (hacia Río Branco)', town: 'Santos Cuadros', lat: -32.599955, lng: -53.393456, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cno. Gervasio Porto (llegada)', servesRoutes: ['melo-rb', 'melo-lm'] },
-      { id: 'santos_cuadros_2', name: 'Santos Cuadros (hacia Melo)', town: 'Santos Cuadros', lat: -32.600066, lng: -53.393369, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cno. Gervasio Porto (salida)', servesRoutes: ['rb-melo', 'lm-melo'] },
-      { id: 'ancap_calle1', name: 'Ancap (esq. Calle 1)', town: 'Ancap (Calle 1)', lat: -32.596265, lng: -53.387194, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Calle 1', servesRoutes: ['melo-rb', 'lm-rb', 'melo-lm'] },
-      { id: 'ancap_cerrito', name: 'Ancap (esq. Cerrito)', town: 'Ancap (Cerrito)', lat: -32.596442, lng: -53.387227, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cerrito', servesRoutes: ['rb-melo', 'rb-lm', 'lm-melo'] },
+      { id: 'santos_cuadros_1', name: 'Santos Cuadros (hacia Melo)', town: 'Santos Cuadros (Melo)', lat: -32.599955, lng: -53.393456, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cno. Gervasio Porto (hacia Melo)', servesRoutes: ['rb-melo', 'lm-melo'] },
+      { id: 'santos_cuadros_2', name: 'Santos Cuadros (hacia Terminal)', town: 'Santos Cuadros (Terminal)', lat: -32.600066, lng: -53.393369, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cno. Gervasio Porto (hacia Río Branco)', servesRoutes: ['melo-rb', 'melo-lm'] },
+      { id: 'ancap_calle1', name: 'Ancap (esq. Calle 1 • hacia Melo)', town: 'Ancap (Calle 1)', lat: -32.596265, lng: -53.387194, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Calle 1 (hacia Melo / Lago Merín)', servesRoutes: ['rb-melo', 'rb-lm', 'lm-melo'] },
+      { id: 'ancap_cerrito', name: 'Ancap (esq. Cerrito • hacia Terminal)', town: 'Ancap (Cerrito)', lat: -32.596442, lng: -53.387227, tel: '4675 2665', ref: 'Bv. Aparicio Saravia esq. Cerrito (hacia Terminal Río Branco)', servesRoutes: ['melo-rb', 'lm-rb', 'melo-lm'] },
       { id: 'plazoleta_liceo', name: 'Plazoleta Liceo', town: 'Plazoleta Liceo', lat: -32.596865, lng: -53.385309, tel: '4675 2665', ref: 'Bv. Aparicio Saravia / Zona Liceo', servesRoutes: ['melo-rb', 'rb-melo', 'rb-lm', 'lm-rb'] },
       { id: 'afe_rb', name: 'AFE', town: 'AFE', lat: -32.599016, lng: -53.381992, tel: '4675 2665', ref: 'Vapor Cebollatí esq. Manuel Oribe', servesRoutes: ['rb-lm', 'lm-rb', 'melo-lm', 'lm-melo'] },
       { id: 'camino_tropas_1', name: 'Camino de las Tropas (hacia Lago Merín)', town: 'Camino de las Tropas', lat: -32.603691, lng: -53.376424, tel: '4675 2665', ref: 'Vapor Cebollatí esq. Camino de las Tropas (salida)', servesRoutes: ['rb-lm', 'melo-lm'] },
@@ -417,7 +417,7 @@
     ];
 
     const STORAGE_KEY = 'cerrolargo_bus_routes_v1';
-    const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v3';
+    const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v4';
 
     function loadStops() {
       try {
@@ -694,7 +694,12 @@
         progress = 1;
       } else {
         const proj = projectStopOntoPath(stop, coords);
-        if ((stop.servesRoutes && stop.servesRoutes.includes(route.id)) || proj.distKm <= 2.0) {
+        if (stop.servesRoutes) {
+          if (stop.servesRoutes.includes(route.id)) {
+            matches = true;
+            progress = proj.progress;
+          }
+        } else if (proj.distKm <= 2.0) {
           matches = true;
           progress = proj.progress;
         }
@@ -713,6 +718,104 @@
           days: t.days
         }))
       };
+    }
+
+    function getLiveBusEtaForStop(stop, bus) {
+      const route = state.routes.find(r => r.id === bus.routeId);
+      if (!route) return null;
+      const info = getStopPassagesForRoute(stop, route);
+      if (!info) return null;
+
+      const coords = getRoutePathCoords(route.from, route.to);
+      const totalKm = getPathTotalKm(coords);
+      let stopProg = 0;
+      if (route.from === stop.id) stopProg = 0;
+      else if (route.to === stop.id) stopProg = 1;
+      else stopProg = projectStopOntoPath(stop, coords).progress;
+
+      const diffProg = stopProg - bus.progress;
+      const diffKm = Math.abs(diffProg) * totalKm;
+      const diffMin = Math.max(1, Math.round((diffKm / bus.speedKmh) * 60));
+
+      return {
+        bus,
+        route,
+        approaching: diffProg >= -0.01,
+        diffKm,
+        diffMin
+      };
+    }
+
+    function getNearestStopForRoute(route) {
+      let bestStop = null;
+      let bestDist = Infinity;
+      let bestInfo = null;
+      STOPS.forEach(st => {
+        const info = getStopPassagesForRoute(st, route);
+        if (!info) return;
+        const d = haversineKm(state.userLocation.lat, state.userLocation.lng, st.lat, st.lng);
+        if (d < bestDist) {
+          bestDist = d;
+          bestStop = st;
+          bestInfo = info;
+        }
+      });
+      return bestStop ? { stop: bestStop, distKm: bestDist, info: bestInfo } : null;
+    }
+
+    function buildStopLiveHtml(stop) {
+      if (!state.gpsOnline) {
+        return `<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+          <strong>Sin señal GPS en ruta:</strong> Mostrando horarios fijos programados como respaldo.
+        </div>`;
+      }
+      const matches = state.simBuses
+        .map(b => getLiveBusEtaForStop(stop, b))
+        .filter(Boolean);
+
+      if (matches.length === 0) return '';
+      return matches.map(m => {
+        const badge = m.approaching
+          ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Viene en viaje • ~${m.diffMin} min (${m.diffKm.toFixed(1)} km)</span>`
+          : `<span class="text-xs font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Ya pasó hace ~${m.diffMin} min</span>`;
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sky-100">
+            <div>
+              <div class="text-xs font-bold text-slate-900">${m.route.name}</div>
+              <div class="text-[11px] text-slate-500">${m.bus.code}</div>
+            </div>
+            ${badge}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buildStopPopupContent(stop) {
+      const passing = getRoutesPassingStop(stop);
+      let liveHtml = '';
+      if (state.gpsOnline) {
+        const matches = state.simBuses.map(b => getLiveBusEtaForStop(stop, b)).filter(Boolean);
+        if (matches.length > 0) {
+          liveHtml = matches.map(m =>
+            m.approaching
+              ? `<div style="margin-top:4px;padding:3px 6px;border-radius:6px;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px;">🚌 ${m.route.name}: llega en ~${m.diffMin} min</div>`
+              : `<div style="margin-top:4px;padding:3px 6px;border-radius:6px;background:#fef3c7;color:#92400e;font-weight:600;font-size:11px;">🚌 ${m.route.name}: ya pasó (~${m.diffMin} min)</div>`
+          ).join('');
+        } else {
+          liveHtml = `<div style="margin-top:4px;color:#64748b;font-size:11px;">Sin ómnibus en ruta hacia esta parada ahora</div>`;
+        }
+      } else {
+        liveHtml = `<div style="margin-top:4px;color:#b45309;font-size:11px;">Sin señal GPS • Horario fijo</div>`;
+      }
+      const nextSched = passing.slice(0, 2).map(p => {
+        const t = p.times[0];
+        return t ? `<div>• ${p.route.name}: <b>${p.isOrigin ? t.originTime : '~' + t.estTime} hs</b></div>` : '';
+      }).join('');
+      return `<div style="min-width:190px;font-family:Inter,sans-serif;">
+        <div style="font-weight:700;font-size:12px;color:#0f172a;">${stop.name}</div>
+        ${liveHtml}
+        ${nextSched ? `<div style="margin-top:5px;padding-top:4px;border-top:1px solid #e2e8f0;font-size:10px;color:#334155;">${nextSched}</div>` : ''}
+      </div>`;
     }
 
     function getRoutesPassingStop(stop) {
@@ -870,8 +973,9 @@
         });
 
         const marker = L.marker([stop.lat, stop.lng], { icon }).addTo(map);
+        marker.bindPopup(buildStopPopupContent(stop), { offset: [0, -18] });
         marker.on('click', () => {
-          selectStop(stop.id);
+          selectStop(stop.id, false, true);
         });
         stopMarkers[stop.id] = marker;
       });
@@ -1043,7 +1147,7 @@
     // ==============================
     // 5. DETALLE DE PARADA SELECCIONADA
     // ==============================
-    function selectStop(stopId, panToStop = false) {
+    function selectStop(stopId, panToStop = false, openPopup = false) {
       state.selectedBusId = null;
       state.selectedRouteId = null;
       state.selectedStopId = stopId;
@@ -1067,47 +1171,15 @@
       const liveList = document.getElementById('stopLiveEtaList');
       liveList.innerHTML = '';
 
-      if (state.gpsOnline) {
-        const approaching = state.simBuses.filter(b => {
-          const r = state.routes.find(rt => rt.id === b.routeId);
-          return r && (r.to === stopId || r.from === stopId);
-        });
-
-        if (approaching.length > 0) {
-          liveBox.classList.remove('hidden');
-          approaching.forEach(bus => {
-            const r = state.routes.find(rt => rt.id === bus.routeId);
-            const fromS = getStopById(r.from);
-            const toS = getStopById(r.to);
-            const totalKm = haversineKm(fromS.lat, fromS.lng, toS.lat, toS.lng);
-            let statusHtml = '';
-            if (r.to === stopId) {
-              const remKm = totalKm * (1 - bus.progress);
-              const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
-              statusHtml = `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Viene en viaje • ~${etaMin} min (${remKm.toFixed(1)} km)</span>`;
-            } else {
-              const traveledKm = totalKm * bus.progress;
-              statusHtml = `<span class="text-xs font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Ya salió hace ${traveledKm.toFixed(1)} km</span>`;
-            }
-            const item = document.createElement('div');
-            item.className = 'flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sky-100';
-            item.innerHTML = `
-              <div>
-                <div class="text-xs font-bold text-slate-900">${r.name}</div>
-                <div class="text-[11px] text-slate-500">${bus.code}</div>
-              </div>
-              ${statusHtml}
-            `;
-            liveList.appendChild(item);
-          });
-        } else {
-          liveBox.classList.add('hidden');
-        }
-      } else {
+      const liveHtml = buildStopLiveHtml(stop);
+      if (liveHtml) {
         liveBox.classList.remove('hidden');
-        liveList.innerHTML = `<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-          <strong>Sin señal GPS en ruta:</strong> Mostrando horarios fijos programados como respaldo.
-        </div>`;
+        liveList.innerHTML = liveHtml;
+      } else {
+        liveBox.classList.add('hidden');
+      }
+      if (openPopup && stopMarkers[stopId]) {
+        stopMarkers[stopId].setPopupContent(buildStopPopupContent(stop)).openPopup();
       }
 
       // Horarios estimados de pasada / llegada en esta parada (automático para todas y nuevas paradas)
@@ -1423,6 +1495,26 @@
               : `<span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full shrink-0">Horario fijo</span>`
             }
           </div>
+          ${(() => {
+            const near = getNearestStopForRoute(route);
+            if (!near) return '';
+            let etaLine = '';
+            if (liveBus) {
+              const etaInfo = getLiveBusEtaForStop(near.stop, liveBus);
+              if (etaInfo) {
+                etaLine = etaInfo.approaching
+                  ? `<span class="font-bold text-emerald-700">Llega a tu parada en ~${etaInfo.diffMin} min</span>`
+                  : `<span class="font-semibold text-amber-700">Ya pasó por esa parada (~${etaInfo.diffMin} min)</span>`;
+              }
+            } else if (near.info.times[0]) {
+              const t0 = near.info.times[0];
+              etaLine = `<span class="text-slate-600">Próx. pasada est.: <strong>${near.info.isOrigin ? t0.originTime : '~' + t0.estTime} hs</strong></span>`;
+            }
+            return `<div class="bg-sky-50 border border-sky-100 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+              <span class="text-sky-900">Parada más cercana: <strong>${near.stop.name}</strong> (${near.distKm.toFixed(1)} km)</span>
+              ${etaLine}
+            </div>`;
+          })()}
           <div class="bg-slate-50 rounded-xl px-3 py-2">${timesHtml}</div>
           <div class="flex justify-end">
             <span class="text-xs font-semibold ${liveBus ? 'text-emerald-700' : 'text-sky-700'} flex items-center gap-1">
@@ -1861,41 +1953,17 @@
           }
         }
       } else if (state.activeTab === 'mapa' && state.gpsOnline) {
-        // Actualizar solo ETA sin reconstruir el mapa entero
         const stop = getStopById(state.selectedStopId);
         if (stop) {
-          const approaching = state.simBuses.filter(b => {
-            const r = state.routes.find(rt => rt.id === b.routeId);
-            return r && (r.to === stop.id || r.from === stop.id);
-          });
-          if (approaching.length > 0) {
-            const liveList = document.getElementById('stopLiveEtaList');
-            liveList.innerHTML = '';
-            approaching.forEach(bus => {
-              const r = state.routes.find(rt => rt.id === bus.routeId);
-              const fromS = getStopById(r.from);
-              const toS = getStopById(r.to);
-              const totalKm = haversineKm(fromS.lat, fromS.lng, toS.lat, toS.lng);
-              let statusHtml = '';
-              if (r.to === stop.id) {
-                const remKm = totalKm * (1 - bus.progress);
-                const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
-                statusHtml = `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Viene en viaje • ~${etaMin} min (${remKm.toFixed(1)} km)</span>`;
-              } else {
-                const traveledKm = totalKm * bus.progress;
-                statusHtml = `<span class="text-xs font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Ya salió hace ${traveledKm.toFixed(1)} km</span>`;
-              }
-              const item = document.createElement('div');
-              item.className = 'flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sky-100';
-              item.innerHTML = `
-                <div>
-                  <div class="text-xs font-bold text-slate-900">${r.name}</div>
-                  <div class="text-[11px] text-slate-500">${bus.code}</div>
-                </div>
-                ${statusHtml}
-              `;
-              liveList.appendChild(item);
-            });
+          const liveHtml = buildStopLiveHtml(stop);
+          const liveBox = document.getElementById('stopLiveEtaBox');
+          const liveList = document.getElementById('stopLiveEtaList');
+          if (liveHtml) {
+            liveBox.classList.remove('hidden');
+            liveList.innerHTML = liveHtml;
+          }
+          if (stopMarkers[stop.id] && stopMarkers[stop.id].isPopupOpen()) {
+            stopMarkers[stop.id].setPopupContent(buildStopPopupContent(stop));
           }
         }
       }
