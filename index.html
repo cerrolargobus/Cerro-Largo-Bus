@@ -50,7 +50,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v2.3</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v2.6</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -101,6 +101,18 @@
       <section id="tab-mapa" class="flex-1 flex flex-col">
         <div class="relative w-full">
           <div id="map" class="w-full" style="height: 430px;"></div>
+
+          <!-- Floating Pick-Stop Banner (hidden unless Admin pick mode is active) -->
+          <div id="pickStopBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[450] bg-amber-500 text-slate-950 px-3.5 py-2 rounded-xl shadow-lg border border-amber-300 flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+            <span id="pickStopBannerText">Tocá en el mapa la ubicación de la parada</span>
+            <button id="btnCancelPickStop" class="bg-slate-900 text-white px-2 py-0.5 rounded-md text-[11px]">Cancelar</button>
+          </div>
+
+          <!-- Satellite / Street Toggle -->
+          <button id="btnToggleSatellite" class="absolute bottom-3 left-3 z-[400] bg-white/95 hover:bg-white text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl shadow-md text-xs font-bold flex items-center gap-1.5 transition">
+            <span>🛰️</span>
+            <span id="satLabel">Vista Satélite</span>
+          </button>
 
           <!-- Floating Legend -->
           <div class="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm rounded-xl shadow-md border border-slate-200 px-3 py-2 text-[11px] space-y-1">
@@ -265,18 +277,43 @@
     </div>
   </div>
 
-  <!-- MODAL: Panel Empresa (Horarios fuera del código) -->
+  <!-- MODAL: Panel Empresa y Administrador (Horarios + Paradas en el mapa) -->
   <div id="modalAdmin" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Seguro de Empresa</span>
-          <h3 class="text-base font-bold text-slate-900 mt-1">Gestión de Horarios — La Flotta</h3>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Empresa &amp; Administrador</span>
+          <h3 class="text-base font-bold text-slate-900 mt-1">Gestión de Horarios y Paradas</h3>
         </div>
         <button id="closeModalAdmin" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
+
+      <!-- Sección Admin: Crear / Mover Paradas -->
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-sky-900">Administrador: Paradas en el mapa</span>
+          <button id="btnExportStops" class="text-[11px] font-semibold text-sky-700 hover:underline">Ver / Copiar coordenadas</button>
+        </div>
+        <p class="text-[11px] text-slate-600">Marcá paradas nuevas o mové la Terminal de Río Branco al punto exacto de Shopping Panda para recalcular la ruta.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btnStartNewStop" class="py-2 px-3 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-lg transition">
+            + Crear nueva parada en mapa
+          </button>
+          <button id="btnMoveRioBranco" class="py-2 px-3 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg transition">
+            Mover Terminal Río Branco
+          </button>
+          <button id="btnSetAccessWaypoint" class="sm:col-span-2 py-2 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">
+            Fijar entrada por Ruta 26 / Acceso Puente (sin calles internas)
+          </button>
+        </div>
+        <div id="exportCoordsBox" class="hidden space-y-1.5 pt-1">
+          <label class="block text-[11px] font-semibold text-slate-700">Tus paradas y coordenadas guardadas (copiá y pegame este texto):</label>
+          <textarea id="exportCoordsTextarea" rows="5" readonly class="w-full p-2 text-[10px] font-mono bg-white border border-sky-300 rounded-lg text-slate-800"></textarea>
+        </div>
+      </div>
+
       <p class="text-xs text-slate-600">
-        Probá agregar o quitar una salida como lo haría la empresa desde su cuenta autorizada. Los cambios se guardan fuera del código y actualizan las 3 pestañas al instante.
+        <strong>Modo Empresa (La Flotta):</strong> agregá o quitá horarios fuera del código y actualizá las 3 pestañas al instante.
       </p>
 
       <div class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -314,6 +351,29 @@
     </div>
   </div>
 
+  <!-- MODAL: Guardar Parada Marcada en Mapa -->
+  <div id="modalNewStop" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Guardar Parada en el Mapa</h3>
+        <button id="closeModalNewStop" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <p id="newStopCoordsLabel" class="text-[11px] font-mono bg-slate-100 px-2.5 py-1 rounded text-slate-600"></p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la parada</label>
+        <input id="newStopNameInput" type="text" placeholder="Ej: Bvar. Aparicio Saravia y Cebollatí" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Referencia o calles</label>
+        <input id="newStopRefInput" type="text" placeholder="Ej: Esquina acceso Puente Internacional" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btnCancelNewStop" class="px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg">Cancelar</button>
+        <button id="btnSaveNewStop" class="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-lg">Guardar parada</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[600] bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
 
@@ -321,9 +381,9 @@
     // ==============================
     // 1. DATOS REALES (Cerro Largo + La Flotta)
     // ==============================
-    const STOPS = [
+    const DEFAULT_STOPS = [
       { id: 'melo', name: 'Terminal Melo (Local 6)', town: 'Melo', lat: -32.3681, lng: -54.1697, tel: '4642 7668', ref: 'Aparicio Saravia y Ruta 8 / Ruta 26' },
-      { id: 'rio_branco', name: 'Terminal Río Branco', town: 'Río Branco', lat: -32.5931, lng: -53.3788, tel: '4675 2665', ref: 'Centro / Acceso Puente Barón de Mauá' },
+      { id: 'rio_branco', name: 'Terminal Río Branco (Shopping Panda)', town: 'Río Branco', lat: -32.5931, lng: -53.3788, tel: '4675 2665', ref: 'Av. Centenario y Juanita Arismendi (Acceso Puente)' },
       { id: 'lago_merin', name: 'Balneario Lago Merín', town: 'Lago Merín', lat: -32.7432, lng: -53.2615, tel: '4675 2665', ref: 'Parador Principal / Rambla Laguna Merín' },
       { id: 'acegua', name: 'Aceguá (Frontera)', town: 'Aceguá', lat: -31.8722, lng: -54.1645, tel: '4642 7668', ref: 'Ruta 8 extremo norte / Aduana' },
       { id: 'fraile_muerto', name: 'Fraile Muerto', town: 'Fraile Muerto', lat: -32.5167, lng: -54.5167, tel: '4642 7668', ref: 'Ruta 7 / Centro Urbano' },
@@ -348,6 +408,40 @@
     ];
 
     const STORAGE_KEY = 'cerrolargo_bus_routes_v1';
+    const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v1';
+
+    function loadStops() {
+      try {
+        const saved = localStorage.getItem(STOPS_STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STOPS));
+    }
+
+    function saveStops(stopsData) {
+      try {
+        localStorage.setItem(STOPS_STORAGE_KEY, JSON.stringify(stopsData));
+      } catch (e) {}
+    }
+
+    let STOPS = loadStops();
+    const WAYPOINTS_STORAGE_KEY = 'cerrolargo_bus_waypoints_v1';
+
+    function loadWaypoints() {
+      try {
+        const saved = localStorage.getItem(WAYPOINTS_STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return {};
+    }
+
+    function saveWaypoints(wpData) {
+      try {
+        localStorage.setItem(WAYPOINTS_STORAGE_KEY, JSON.stringify(wpData));
+      } catch (e) {}
+    }
+
+    let CORRIDOR_WAYPOINTS = loadWaypoints();
 
     function loadRoutes() {
       try {
@@ -377,6 +471,8 @@
       geoWatchId: null,
       selectedBusId: null,
       selectedRouteId: null,
+      pickMode: null,
+      pendingLatLng: null,
       roadGeometries: {},
       simBuses: [
         { id: 'bus-101', code: 'Coche 14 • La Flotta', routeId: 'melo-rb', progress: 0.35, speedKmh: 72 },
@@ -442,7 +538,16 @@
       const b = getStopById(toId);
       if (!a || !b) return;
       try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+        const wp = CORRIDOR_WAYPOINTS['rio_branco_access'];
+        let coordsParam = `${a.lng},${a.lat};${b.lng},${b.lat}`;
+        if (wp && (fromId === 'rio_branco' || toId === 'rio_branco')) {
+          if (fromId === 'rio_branco') {
+            coordsParam = `${a.lng},${a.lat};${wp.lng},${wp.lat};${b.lng},${b.lat}`;
+          } else {
+            coordsParam = `${a.lng},${a.lat};${wp.lng},${wp.lat};${b.lng},${b.lat}`;
+          }
+        }
+        const url = `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`;
         const res = await fetch(url);
         if (!res.ok) return;
         const data = await res.json();
@@ -541,10 +646,36 @@
     map.on('dragstart', () => { state.followUser = false; });
     map.fitBounds(STOPS.map(st => [st.lat, st.lng]), { padding: [38, 38] });
 
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri',
-      maxZoom: 18
+      maxZoom: 19
     }).addTo(map);
+
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 19
+    });
+
+    const labelsLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      opacity: 0.85
+    });
+
+    let isSatellite = false;
+    document.getElementById('btnToggleSatellite').addEventListener('click', () => {
+      isSatellite = !isSatellite;
+      if (isSatellite) {
+        map.removeLayer(streetLayer);
+        satLayer.addTo(map);
+        labelsLayer.addTo(map);
+        document.getElementById('satLabel').textContent = 'Vista Calles';
+      } else {
+        map.removeLayer(satLayer);
+        map.removeLayer(labelsLayer);
+        streetLayer.addTo(map);
+        document.getElementById('satLabel').textContent = 'Vista Satélite';
+      }
+    });
 
     const routeLayersGroup = L.layerGroup().addTo(map);
     const stopMarkers = {};
@@ -822,7 +953,7 @@
       }
 
       document.getElementById('stopTitle').textContent = stop.name;
-      document.getElementById('stopSubtitle').textContent = `${stop.ref}`;
+      document.getElementById('stopSubtitle').textContent = `${stop.ref} • (${stop.lat}, ${stop.lng})`;
       const telBadge = document.getElementById('stopTelBadge');
       telBadge.textContent = `Tel: ${stop.tel}`;
       telBadge.classList.remove('hidden');
@@ -1447,6 +1578,126 @@
     });
     document.getElementById('closeModalAdmin').addEventListener('click', () => {
       document.getElementById('modalAdmin').classList.add('hidden');
+    });
+
+    function enterPickMode(mode, bannerText) {
+      state.pickMode = mode;
+      document.getElementById('modalAdmin').classList.add('hidden');
+      switchTab('mapa');
+      document.getElementById('pickStopBannerText').textContent = bannerText;
+      document.getElementById('pickStopBanner').classList.remove('hidden');
+      showToast(bannerText);
+    }
+
+    function exitPickMode() {
+      state.pickMode = null;
+      document.getElementById('pickStopBanner').classList.add('hidden');
+    }
+
+    document.getElementById('btnStartNewStop').addEventListener('click', () => {
+      enterPickMode('new', 'Tocá en el mapa donde querés crear la parada');
+    });
+
+    document.getElementById('btnMoveRioBranco').addEventListener('click', () => {
+      enterPickMode('move_rb', 'Tocá en el mapa la ubicación exacta de Shopping Panda');
+    });
+
+    document.getElementById('btnSetAccessWaypoint').addEventListener('click', () => {
+      enterPickMode('rb_waypoint', 'Tocá sobre Ruta Acceso Puente / Juanita Arismendi');
+    });
+
+    document.getElementById('btnCancelPickStop').addEventListener('click', exitPickMode);
+
+    map.on('click', async (e) => {
+      if (!state.pickMode) return;
+      const { lat, lng } = e.latlng;
+      if (state.pickMode === 'move_rb') {
+        const rb = getStopById('rio_branco');
+        if (rb) {
+          rb.lat = Number(lat.toFixed(6));
+          rb.lng = Number(lng.toFixed(6));
+          saveStops(STOPS);
+          // Limpiar caché de rutas que conectan con Río Branco para recalcular por calle
+          Object.keys(state.roadGeometries).forEach(k => {
+            if (k.includes('rio_branco')) delete state.roadGeometries[k];
+          });
+          saveRoadCache();
+          exitPickMode();
+          showToast('Terminal Río Branco movida; recalculando rutas...');
+          await loadAllRealRoads();
+          selectStop('rio_branco', true);
+        }
+        return;
+      }
+      if (state.pickMode === 'rb_waypoint') {
+        CORRIDOR_WAYPOINTS['rio_branco_access'] = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+        saveWaypoints(CORRIDOR_WAYPOINTS);
+        Object.keys(state.roadGeometries).forEach(k => {
+          if (k.includes('rio_branco')) delete state.roadGeometries[k];
+        });
+        saveRoadCache();
+        exitPickMode();
+        showToast('Entrada por Ruta 26 fijada; recalculando recorrido...');
+        await loadAllRealRoads();
+        return;
+      }
+      if (state.pickMode === 'new') {
+        state.pendingLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+        exitPickMode();
+        document.getElementById('newStopCoordsLabel').textContent = `Coordenadas: ${state.pendingLatLng.lat}, ${state.pendingLatLng.lng}`;
+        document.getElementById('newStopNameInput').value = '';
+        document.getElementById('newStopRefInput').value = '';
+        document.getElementById('modalNewStop').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('closeModalNewStop').addEventListener('click', () => {
+      document.getElementById('modalNewStop').classList.add('hidden');
+    });
+    document.getElementById('btnCancelNewStop').addEventListener('click', () => {
+      document.getElementById('modalNewStop').classList.add('hidden');
+    });
+    document.getElementById('btnSaveNewStop').addEventListener('click', () => {
+      const name = document.getElementById('newStopNameInput').value.trim();
+      const ref = document.getElementById('newStopRefInput').value.trim() || 'Parada agregada por administrador';
+      if (!name || !state.pendingLatLng) {
+        showToast('Ingresá un nombre para la parada');
+        return;
+      }
+      const id = 'custom_' + Date.now();
+      STOPS.push({
+        id,
+        name,
+        town: name,
+        lat: state.pendingLatLng.lat,
+        lng: state.pendingLatLng.lng,
+        tel: '4675 2665',
+        ref
+      });
+      saveStops(STOPS);
+      document.getElementById('modalNewStop').classList.add('hidden');
+      renderStopsAndCorridors();
+      renderStopsTab();
+      selectStop(id, true);
+      showToast(`Parada "${name}" guardada en el mapa`);
+    });
+
+    document.getElementById('btnExportStops').addEventListener('click', () => {
+      const txt = JSON.stringify({ stops: STOPS, waypoints: CORRIDOR_WAYPOINTS }, null, 2);
+      const box = document.getElementById('exportCoordsBox');
+      const ta = document.getElementById('exportCoordsTextarea');
+      box.classList.remove('hidden');
+      ta.value = txt;
+      ta.focus();
+      ta.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast('Coordenadas visibles y copiadas')).catch(() => {
+          showToast('Seleccioná y copiá el texto del recuadro');
+        });
+      } else {
+        try { document.execCommand('copy'); } catch (e) {}
+        showToast('Coordenadas mostradas en el recuadro');
+      }
     });
     document.getElementById('btnAdminAddTime').addEventListener('click', () => {
       const routeId = document.getElementById('adminRouteSelect').value;
