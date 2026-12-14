@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -50,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v3.3</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.0</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -66,9 +69,9 @@
         </button>
 
         <button id="btnGoogleAuth" class="text-[11px] sm:text-xs font-semibold bg-white text-slate-800 hover:bg-slate-100 px-2 sm:px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-          <span id="authDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-          <span id="authLabel" class="hidden sm:inline">Cuenta Google</span>
-          <span class="sm:hidden">Google</span>
+          <span id="authDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+          <span id="authLabel" class="hidden sm:inline">Ingresar</span>
+          <span id="authLabelMobile" class="sm:hidden">Ingresar</span>
         </button>
       </div>
     </header>
@@ -254,7 +257,7 @@
 
   </div>
 
-  <!-- MODAL: Google Sign-In Demo -->
+  <!-- MODAL: Google Sign-In Real (Firebase Auth) -->
   <div id="modalAuth" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
@@ -262,18 +265,24 @@
         <button id="closeModalAuth" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        En la versión conectada a Firebase, el usuario inicia sesión en un toque con su cuenta personal de Google, sin crear contraseñas ni base de datos propia de claves.
+        Iniciá sesión en un toque con tu cuenta personal de Google (Firebase Auth), sin crear contraseñas ni formularios.
       </p>
-      <div id="authUserCard" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center">U</div>
+      <div id="authUserCard" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+        <img id="authUserPhoto" src="" alt="Foto de perfil" class="hidden w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0" />
+        <div id="authUserInitial" class="w-10 h-10 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center shrink-0">U</div>
         <div class="min-w-0 flex-1">
-          <p id="authUserName" class="text-sm font-semibold text-slate-900 truncate">Usuario Cerro Largo</p>
-          <p id="authUserEmail" class="text-xs text-slate-500 truncate">usuario.demo@gmail.com</p>
+          <p id="authUserName" class="text-sm font-semibold text-slate-900 truncate">Usuario</p>
+          <p id="authUserEmail" class="text-xs text-slate-500 truncate"></p>
+          <span class="inline-block mt-1 text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Conectado con Google</span>
         </div>
       </div>
+      <div id="authCloudStatus" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex items-center justify-between">
+        <span>Nube Firebase Firestore</span>
+        <span id="cloudStatusBadge" class="font-semibold text-sky-700">Conectando...</span>
+      </div>
       <div class="flex gap-2 justify-end">
-        <button id="btnToggleAuthState" class="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 text-white transition">
-          Cerrar sesión (simular)
+        <button id="btnToggleAuthState" class="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 text-white transition flex items-center justify-center gap-2">
+          Continuar con Google
         </button>
       </div>
     </div>
@@ -293,7 +302,7 @@
       <!-- Sección Admin: Crear / Mover Paradas -->
       <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-sky-900">Administrador: Paradas en el mapa</span>
+          <div class="flex items-center gap-2"><span class="text-xs font-bold text-sky-900">Administrador: Paradas en el mapa</span><span id="adminCloudBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Nube</span></div>
           <button id="btnExportStops" class="text-[11px] font-semibold text-sky-700 hover:underline">Ver / Copiar coordenadas</button>
         </div>
         <p class="text-[11px] text-slate-600">Marcá paradas nuevas o mové la Terminal de Río Branco al punto exacto de Shopping Panda para recalcular la ruta.</p>
@@ -420,6 +429,31 @@
       { id: 'nob-melo', company: 'La Flotta', from: 'noblia', to: 'melo', name: 'Noblía - Melo', color: '#059669', times: [{ time: '07:00', days: 'Lunes a Viernes' }] }
     ];
 
+    // ==============================
+    // 1B. FIREBASE (AUTH + FIRESTORE)
+    // ==============================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDjLZV7lv0aYGNtyskBdcFe0KGVRkWH5ps",
+      authDomain: "cerro-largo-bus.firebaseapp.com",
+      projectId: "cerro-largo-bus",
+      storageBucket: "cerro-largo-bus.firebasestorage.app",
+      messagingSenderId: "971927621851",
+      appId: "1:971927621851:web:c73877d6b0a00feca77cfe"
+    };
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+      }
+    } catch (err) {
+      console.warn('Firebase init fallback (modo local):', err);
+    }
+
     const STORAGE_KEY = 'cerrolargo_bus_routes_v1';
     const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v5';
 
@@ -431,10 +465,22 @@
       return JSON.parse(JSON.stringify(DEFAULT_STOPS));
     }
 
-    function saveStops(stopsData) {
+    function syncDocToFirestore(docName, itemsPayload) {
+      if (!fbDb) return;
+      try {
+        fbDb.collection('app_data').doc(docName).set({
+          items: itemsPayload,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedBy: (state && state.currentUser && state.currentUser.email) ? state.currentUser.email : 'anon'
+        }).catch(err => console.warn('Firestore write warning:', docName, err));
+      } catch (e) {}
+    }
+
+    function saveStops(stopsData, skipCloud) {
       try {
         localStorage.setItem(STOPS_STORAGE_KEY, JSON.stringify(stopsData));
       } catch (e) {}
+      if (!skipCloud) syncDocToFirestore('stops', stopsData);
     }
 
     let STOPS = loadStops();
@@ -448,10 +494,11 @@
       return { rio_branco_access: { lat: -32.58211, lng: -53.379848 } };
     }
 
-    function saveWaypoints(wpData) {
+    function saveWaypoints(wpData, skipCloud) {
       try {
         localStorage.setItem(WAYPOINTS_STORAGE_KEY, JSON.stringify(wpData));
       } catch (e) {}
+      if (!skipCloud) syncDocToFirestore('waypoints', wpData);
     }
 
     let CORRIDOR_WAYPOINTS = loadWaypoints();
@@ -464,10 +511,11 @@
       return JSON.parse(JSON.stringify(DEFAULT_ROUTES));
     }
 
-    function saveRoutes(routesData) {
+    function saveRoutes(routesData, skipCloud) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(routesData));
       } catch (e) {}
+      if (!skipCloud) syncDocToFirestore('routes', routesData);
     }
 
     // ==============================
@@ -478,7 +526,10 @@
       selectedStopId: 'rio_branco',
       activeTab: 'mapa',
       gpsOnline: true,
-      isLoggedIn: true,
+      isLoggedIn: false,
+      currentUser: null,
+      cloudConnected: false,
+      realLiveBuses: [],
       userLocation: { lat: -32.5931, lng: -53.3788, accuracy: null, label: 'Río Branco (Centro)' },
       followUser: false,
       geoWatchId: null,
@@ -1765,30 +1816,179 @@
     // Iniciar escucha de GPS automáticamente al abrir la app
     startLiveGeolocation(false);
 
-    // Modales Auth & Empresa
+    // Modales Auth (Firebase Google Sign-In) & Empresa
+    function renderAuthUI(user) {
+      state.currentUser = user || null;
+      state.isLoggedIn = Boolean(user);
+      const dot = document.getElementById('authDot');
+      const lbl = document.getElementById('authLabel');
+      const lblMob = document.getElementById('authLabelMobile');
+      const btn = document.getElementById('btnToggleAuthState');
+      const card = document.getElementById('authUserCard');
+      const photo = document.getElementById('authUserPhoto');
+      const initial = document.getElementById('authUserInitial');
+      const nameEl = document.getElementById('authUserName');
+      const emailEl = document.getElementById('authUserEmail');
+
+      if (user) {
+        const firstName = (user.displayName || user.email || 'Google').split(' ')[0];
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        lbl.textContent = firstName;
+        if (lblMob) lblMob.textContent = firstName;
+        card.classList.remove('hidden');
+        nameEl.textContent = user.displayName || 'Usuario Google';
+        emailEl.textContent = user.email || '';
+        if (user.photoURL) {
+          photo.src = user.photoURL;
+          photo.classList.remove('hidden');
+          initial.classList.add('hidden');
+        } else {
+          photo.classList.add('hidden');
+          initial.classList.remove('hidden');
+          initial.textContent = (firstName[0] || 'U').toUpperCase();
+        }
+        btn.textContent = 'Cerrar sesión';
+        btn.className = 'w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 transition';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+        lbl.textContent = 'Ingresar';
+        if (lblMob) lblMob.textContent = 'Ingresar';
+        card.classList.add('hidden');
+        btn.textContent = 'Continuar con Google';
+        btn.className = 'w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 text-white transition flex items-center justify-center gap-2';
+      }
+    }
+
+    function setCloudBadge(connected, labelText) {
+      state.cloudConnected = connected;
+      const badge = document.getElementById('cloudStatusBadge');
+      const adminBadge = document.getElementById('adminCloudBadge');
+      if (badge) {
+        badge.textContent = labelText;
+        badge.className = connected ? 'font-semibold text-emerald-700' : 'font-semibold text-amber-700';
+      }
+      if (adminBadge) {
+        adminBadge.textContent = connected ? 'Nube OK' : 'Local';
+        adminBadge.className = connected
+          ? 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800'
+          : 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800';
+      }
+    }
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged(user => {
+        renderAuthUI(user);
+      });
+      fbAuth.getRedirectResult().then(res => {
+        if (res && res.user) {
+          showToast(`Bienvenido, ${(res.user.displayName || res.user.email).split(' ')[0]}`);
+        }
+      }).catch(err => {
+        console.warn('Redirect auth warning:', err);
+      });
+    } else {
+      renderAuthUI(null);
+    }
+
+    function startFirestoreSync() {
+      if (!fbDb) {
+        setCloudBadge(false, 'Modo local (sin conexión)');
+        return;
+      }
+      try {
+        fbDb.collection('app_data').doc('stops').onSnapshot(doc => {
+          setCloudBadge(true, 'Sincronizada en tiempo real');
+          if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+            STOPS = doc.data().items;
+            saveStops(STOPS, true);
+            renderStopsAndCorridors();
+            renderStopsTab();
+          } else {
+            syncDocToFirestore('stops', STOPS);
+          }
+        }, err => {
+          console.warn('Firestore stops listener:', err);
+          setCloudBadge(false, 'Modo local (sin permiso nube)');
+        });
+
+        fbDb.collection('app_data').doc('routes').onSnapshot(doc => {
+          if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+            state.routes = doc.data().items;
+            saveRoutes(state.routes, true);
+            refreshAllViews();
+          } else {
+            syncDocToFirestore('routes', state.routes);
+          }
+        }, err => console.warn('Firestore routes listener:', err));
+
+        fbDb.collection('app_data').doc('waypoints').onSnapshot(doc => {
+          if (doc.exists && doc.data() && doc.data().items) {
+            CORRIDOR_WAYPOINTS = doc.data().items;
+            saveWaypoints(CORRIDOR_WAYPOINTS, true);
+          } else {
+            syncDocToFirestore('waypoints', CORRIDOR_WAYPOINTS);
+          }
+        }, err => console.warn('Firestore waypoints listener:', err));
+
+        fbDb.collection('buses_live').onSnapshot(snap => {
+          const now = Date.now();
+          const live = [];
+          snap.forEach(d => {
+            const data = d.data();
+            if (data && data.active !== false && data.lat && data.lng) {
+              const updatedMs = data.updatedAt && data.updatedAt.toMillis ? data.updatedAt.toMillis() : (data.updatedMs || now);
+              if (now - updatedMs < 10 * 60 * 1000) {
+                live.push({ id: d.id, ...data });
+              }
+            }
+          });
+          state.realLiveBuses = live;
+        }, err => console.warn('Firestore buses_live listener:', err));
+      } catch (e) {
+        setCloudBadge(false, 'Modo local');
+      }
+    }
+
     document.getElementById('btnGoogleAuth').addEventListener('click', () => {
       document.getElementById('modalAuth').classList.remove('hidden');
     });
     document.getElementById('closeModalAuth').addEventListener('click', () => {
       document.getElementById('modalAuth').classList.add('hidden');
     });
-    document.getElementById('btnToggleAuthState').addEventListener('click', () => {
-      state.isLoggedIn = !state.isLoggedIn;
-      const dot = document.getElementById('authDot');
-      const lbl = document.getElementById('authLabel');
-      const btn = document.getElementById('btnToggleAuthState');
-      if (state.isLoggedIn) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        lbl.textContent = 'Cuenta Google';
-        btn.textContent = 'Cerrar sesión (simular)';
-        showToast('Sesión iniciada con Google');
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-        lbl.textContent = 'Ingresar';
-        btn.textContent = 'Ingresar con Google (simular)';
-        showToast('Sesión cerrada');
+    document.getElementById('btnToggleAuthState').addEventListener('click', async () => {
+      if (!fbAuth) {
+        showToast('Firebase no disponible en esta vista sin red');
+        return;
       }
-      document.getElementById('modalAuth').classList.add('hidden');
+      if (state.isLoggedIn) {
+        try {
+          await fbAuth.signOut();
+          showToast('Sesión cerrada');
+          document.getElementById('modalAuth').classList.add('hidden');
+        } catch (err) {
+          showToast('No se pudo cerrar sesión');
+        }
+        return;
+      }
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        const res = await fbAuth.signInWithPopup(provider);
+        if (res && res.user) {
+          showToast(`Hola, ${(res.user.displayName || res.user.email).split(' ')[0]}`);
+        }
+        document.getElementById('modalAuth').classList.add('hidden');
+      } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+          try {
+            await fbAuth.signInWithRedirect(provider);
+          } catch (e2) {
+            showToast('Error al abrir Google: ' + (e2.message || 'reintentá'));
+          }
+        } else if (err && err.code !== 'auth/popup-closed-by-user') {
+          showToast('Error Google: ' + (err.code || err.message || 'verificá dominio autorizado'));
+        }
+      }
     });
 
     document.getElementById('btnAdminModal').addEventListener('click', () => {
@@ -1944,6 +2144,7 @@
     // ==============================
     // 10. BUCLE DE SIMULACIÓN EN VIVO
     // ==============================
+    startFirestoreSync();
     renderUserMarker();
     selectStop('rio_branco', false);
     updateBusMarkers();
