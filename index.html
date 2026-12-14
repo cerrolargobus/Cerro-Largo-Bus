@@ -50,7 +50,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v3.1</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-sky-500/30 text-sky-200 px-1.5 py-0.5 rounded border border-sky-400/30 shrink-0">v3.2</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -1324,45 +1324,58 @@
         });
       });
 
-      // 2. Opciones con 1 trasbordo (ej. Río Branco -> Melo -> Aceguá)
-      const firstLegs = state.routes.filter(r => r.from === originId && r.to !== destId);
-      firstLegs.forEach(r1 => {
-        const secondLegs = state.routes.filter(r2 => r2.from === r1.to && r2.to === destId);
-        if (!secondLegs.length) return;
-        const dur1 = estimateLegMinutes(r1.from, r1.to);
-        const dur2 = estimateLegMinutes(r1.to, destId);
+      // 2. Solo buscar trasbordos si NO hay rutas directas ese día (evita desvíos absurdos como Río Branco -> Lago Merín -> Melo)
+      if (options.length === 0) {
+        const origStop = getStopById(originId);
+        const destStop = getStopById(destId);
+        const directKm = (origStop && destStop) ? haversineKm(origStop.lat, origStop.lng, destStop.lat, destStop.lng) : 0;
 
-        r1.times.filter(t1 => runsOnDayType(t1.days, dayType)).forEach(t1 => {
-          const dep1 = timeToMin(t1.time);
-          const arr1 = dep1 + dur1;
+        const firstLegs = state.routes.filter(r => r.from === originId && r.to !== destId);
+        firstLegs.forEach(r1 => {
+          const hubStop = getStopById(r1.to);
+          if (!hubStop || !origStop || !destStop) return;
+          // Evitar desvíos geográficos incongruentes (ej. ir en sentido contrario)
+          const viaKm = haversineKm(origStop.lat, origStop.lng, hubStop.lat, hubStop.lng) +
+                        haversineKm(hubStop.lat, hubStop.lng, destStop.lat, destStop.lng);
+          if (directKm > 5 && viaKm > directKm * 1.65) return;
 
-          // Buscar mejor conexión en el mismo día con al menos 10 min de margen para trasbordo
-          let bestConn = null;
-          secondLegs.forEach(r2 => {
-            r2.times.filter(t2 => runsOnDayType(t2.days, dayType)).forEach(t2 => {
-              const dep2 = timeToMin(t2.time);
-              const wait = dep2 - arr1;
-              if (wait >= 10) {
-                if (!bestConn || wait < bestConn.wait) {
-                  bestConn = { route: r2, dep: t2.time, depMin: dep2, arr: minToTime(dep2 + dur2), dur: dur2, wait, days: t2.days };
+          const secondLegs = state.routes.filter(r2 => r2.from === r1.to && r2.to === destId);
+          if (!secondLegs.length) return;
+          const dur1 = estimateLegMinutes(r1.from, r1.to);
+          const dur2 = estimateLegMinutes(r1.to, destId);
+
+          r1.times.filter(t1 => runsOnDayType(t1.days, dayType)).forEach(t1 => {
+            const dep1 = timeToMin(t1.time);
+            const arr1 = dep1 + dur1;
+
+            let bestConn = null;
+            secondLegs.forEach(r2 => {
+              r2.times.filter(t2 => runsOnDayType(t2.days, dayType)).forEach(t2 => {
+                const dep2 = timeToMin(t2.time);
+                const wait = dep2 - arr1;
+                if (wait >= 10) {
+                  if (!bestConn || wait < bestConn.wait) {
+                    bestConn = { route: r2, dep: t2.time, depMin: dep2, arr: minToTime(dep2 + dur2), dur: dur2, wait, days: t2.days };
+                  }
                 }
-              }
+              });
             });
-          });
 
-          if (bestConn) {
-            options.push({
-              type: 'transfer',
-              hub: getStopById(r1.to),
-              depMin: dep1,
-              waitMin: bestConn.wait,
-              totalMin: dur1 + bestConn.wait + bestConn.dur,
-              leg1: { route: r1, dep: t1.time, arr: minToTime(arr1), dur: dur1, days: t1.days },
-              leg2: bestConn
-            });
-          }
+            if (bestConn) {
+              options.push({
+                type: 'transfer',
+                hub: hubStop,
+                depMin: dep1,
+                arrMin: bestConn.depMin + bestConn.dur,
+                waitMin: bestConn.wait,
+                totalMin: dur1 + bestConn.wait + bestConn.dur,
+                leg1: { route: r1, dep: t1.time, arr: minToTime(arr1), dur: dur1, days: t1.days },
+                leg2: bestConn
+              });
+            }
+          });
         });
-      });
+      }
 
       options.sort((a, b) => a.depMin - b.depMin);
 
