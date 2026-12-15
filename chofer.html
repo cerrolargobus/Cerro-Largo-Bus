@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CerroLargo Bus — Módulo Chofer (GPS en Vivo)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .live-ring {
+      animation: pulse-green 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulse-green {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start bg-slate-950 p-3 sm:p-5">
+
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 border-b border-slate-800 px-5 py-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 10h16M5 18h14a2 2 0 002-2V7a4 4 0 00-4-4H7a4 4 0 00-4 4v9a2 2 0 002 2zm2 0v2m10-2v2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base text-white truncate">Modo Chofer</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.0</span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">CerroLargo Bus • Emisor GPS</p>
+        </div>
+      </div>
+
+      <button id="btnDriverAuth" class="text-xs font-semibold px-3 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-200 transition shrink-0">
+        Ingresar
+      </button>
+    </header>
+
+    <!-- Main Body -->
+    <main class="p-5 space-y-5">
+
+      <!-- Auth Status Card -->
+      <section id="driverAccountCard" class="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="driverPhoto" src="" alt="Foto chofer" class="hidden w-10 h-10 rounded-full object-cover border border-slate-600 shrink-0" />
+          <div id="driverInitial" class="w-10 h-10 rounded-full bg-slate-700 text-slate-200 font-bold flex items-center justify-center shrink-0">C</div>
+          <div class="min-w-0">
+            <p id="driverName" class="text-sm font-semibold text-white truncate">Sin sesión iniciada</p>
+            <p id="driverEmail" class="text-xs text-slate-400 truncate">Ingresá con Google para emitir GPS</p>
+          </div>
+        </div>
+        <span id="cloudBadge" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0">Conectando...</span>
+      </section>
+
+      <!-- Trip Configuration -->
+      <section class="space-y-3.5">
+        <div>
+          <label for="routeSelect" class="block text-xs font-semibold text-slate-300 mb-1.5">1. Elegí la línea / recorrido</label>
+          <select id="routeSelect" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+          </select>
+        </div>
+
+        <div>
+          <label for="busCodeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">2. Número de coche / empresa</label>
+          <input id="busCodeInput" type="text" placeholder="Ej: Coche 14 • La Flotta" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+      </section>
+
+      <!-- Big Action Button -->
+      <section class="pt-1 space-y-3">
+        <button id="btnToggleTrip" class="w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]">
+          <span id="tripBtnDot" class="w-3 h-3 rounded-full bg-white"></span>
+          <span id="tripBtnLabel">INICIAR VIAJE EN VIVO</span>
+        </button>
+
+        <!-- Optional indoor test toggle -->
+        <label class="flex items-center justify-between gap-3 bg-slate-800/50 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
+          <div>
+            <span class="text-xs font-semibold text-slate-200 block">Modo prueba sin salir de casa</span>
+            <span class="text-[11px] text-slate-400">Simula movimiento por Cerro Largo si estás quieto</span>
+          </div>
+          <input id="chkSimMove" type="checkbox" class="w-4 h-4 accent-sky-500 rounded" />
+        </label>
+      </section>
+
+      <!-- Live Telemetry Box -->
+      <section class="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Estado de transmisión</span>
+          <span id="liveStatusPill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-300">En espera</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-slate-400 block text-[10px]">Velocidad</span>
+            <strong id="statSpeed" class="text-sm text-white font-bold">0 km/h</strong>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-slate-400 block text-[10px]">Precisión GPS</span>
+            <strong id="statAcc" class="text-sm text-white font-bold">—</strong>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-slate-400 block text-[10px]">Último envío nube</span>
+            <strong id="statLastSync" class="text-sm text-white font-bold">—</strong>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-slate-400 block text-[10px]">Puntos enviados</span>
+            <strong id="statCount" class="text-sm text-white font-bold">0</strong>
+          </div>
+        </div>
+
+        <p id="statCoords" class="text-[11px] font-mono text-slate-400 text-center pt-1">Coordenadas: esperando inicio...</p>
+      </section>
+
+      <div class="text-center text-[11px] text-slate-400 leading-relaxed">
+        Mantené esta pantalla abierta durante el recorrido para que el GPS del celular siga enviando la posición a los pasajeros.
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-white text-slate-900 text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-slate-200 max-w-[90vw] text-center"></div>
+
+  <script>
+    // 1. Firebase Config (mismo proyecto que CerroLargo Bus)
+    const firebaseConfig = {
+      apiKey: "AIzaSyDjLZV7lv0aYGNtyskBdcFe0KGVRkWH5ps",
+      authDomain: "cerro-largo-bus.firebaseapp.com",
+      projectId: "cerro-largo-bus",
+      storageBucket: "cerro-largo-bus.firebasestorage.app",
+      messagingSenderId: "971927621851",
+      appId: "1:971927621851:web:c73877d6b0a00feca77cfe"
+    };
+
+    let fbAuth = null;
+    let fbDb = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+      }
+    } catch (e) {
+      console.warn('Firebase init fallback:', e);
+    }
+
+    const DEFAULT_ROUTES = [
+      { id: 'melo-rb', company: 'La Flotta', name: 'Melo - Río Branco', from: 'melo', to: 'rio_branco' },
+      { id: 'rb-melo', company: 'La Flotta', name: 'Río Branco - Melo', from: 'rio_branco', to: 'melo' },
+      { id: 'melo-lm', company: 'La Flotta', name: 'Melo - Lago Merín', from: 'melo', to: 'lago_merin' },
+      { id: 'lm-melo', company: 'La Flotta', name: 'Lago Merín - Melo', from: 'lago_merin', to: 'melo' },
+      { id: 'rb-lm', company: 'La Flotta', name: 'Río Branco - Lago Merín', from: 'rio_branco', to: 'lago_merin' },
+      { id: 'lm-rb', company: 'La Flotta', name: 'Lago Merín - Río Branco', from: 'lago_merin', to: 'rio_branco' },
+      { id: 'melo-fm', company: 'La Flotta', name: 'Melo - Fraile Muerto', from: 'melo', to: 'fraile_muerto' },
+      { id: 'fm-melo', company: 'La Flotta', name: 'Fraile Muerto - Melo', from: 'fraile_muerto', to: 'melo' },
+      { id: 'melo-sc', company: 'La Flotta', name: 'Melo - Santa Clara', from: 'melo', to: 'santa_clara' },
+      { id: 'sc-melo', company: 'La Flotta', name: 'Santa Clara - Melo', from: 'santa_clara', to: 'melo' },
+      { id: 'melo-ac', company: 'La Flotta', name: 'Melo - Aceguá', from: 'melo', to: 'acegua' },
+      { id: 'ac-melo', company: 'La Flotta', name: 'Aceguá - Melo', from: 'acegua', to: 'melo' },
+      { id: 'nob-melo', company: 'La Flotta', name: 'Noblía - Melo', from: 'noblia', to: 'melo' }
+    ];
+
+    const STOP_COORDS = {
+      melo: [-32.3681, -54.1697],
+      rio_branco: [-32.58107, -53.377029],
+      lago_merin: [-32.7432, -53.2615],
+      fraile_muerto: [-32.5167, -54.5167],
+      santa_clara: [-32.9167, -54.9500],
+      acegua: [-31.8722, -54.1645],
+      noblia: [-31.9667, -54.1167]
+    };
+
+    const driverState = {
+      user: null,
+      routes: DEFAULT_ROUTES,
+      isTransmitting: false,
+      watchId: null,
+      simTimer: null,
+      simProgress: 0.15,
+      wakeLock: null,
+      lastWriteMs: 0,
+      sentCount: 0,
+      docId: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function renderRoutesSelect() {
+      const sel = document.getElementById('routeSelect');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      driverState.routes.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.name} (${r.company || 'La Flotta'})`;
+        sel.appendChild(opt);
+      });
+      if (prev && driverState.routes.some(r => r.id === prev)) {
+        sel.value = prev;
+      } else {
+        try {
+          const savedRoute = localStorage.getItem('clb_driver_route');
+          if (savedRoute && driverState.routes.some(r => r.id === savedRoute)) sel.value = savedRoute;
+        } catch (e) {}
+      }
+    }
+
+    // Restore saved bus code
+    try {
+      const savedCode = localStorage.getItem('clb_driver_code');
+      document.getElementById('busCodeInput').value = savedCode || 'Coche 14 • La Flotta';
+    } catch (e) {
+      document.getElementById('busCodeInput').value = 'Coche 14 • La Flotta';
+    }
+
+    document.getElementById('busCodeInput').addEventListener('input', (e) => {
+      try { localStorage.setItem('clb_driver_code', e.target.value); } catch (err) {}
+    });
+    document.getElementById('routeSelect').addEventListener('change', (e) => {
+      try { localStorage.setItem('clb_driver_route', e.target.value); } catch (err) {}
+    });
+
+    function renderDriverAuth(user) {
+      driverState.user = user || null;
+      const btn = document.getElementById('btnDriverAuth');
+      const photo = document.getElementById('driverPhoto');
+      const init = document.getElementById('driverInitial');
+      const nameEl = document.getElementById('driverName');
+      const emailEl = document.getElementById('driverEmail');
+
+      if (user) {
+        const first = (user.displayName || user.email || 'Chofer').split(' ')[0];
+        btn.textContent = 'Salir';
+        btn.className = 'text-xs font-semibold px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 transition shrink-0';
+        nameEl.textContent = user.displayName || 'Chofer conectado';
+        emailEl.textContent = user.email || '';
+        if (user.photoURL) {
+          photo.src = user.photoURL;
+          photo.classList.remove('hidden');
+          init.classList.add('hidden');
+        } else {
+          photo.classList.add('hidden');
+          init.classList.remove('hidden');
+          init.textContent = first[0].toUpperCase();
+        }
+        driverState.docId = 'driver_' + user.uid;
+      } else {
+        btn.textContent = 'Ingresar';
+        btn.className = 'text-xs font-semibold px-3 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-200 transition shrink-0';
+        nameEl.textContent = 'Sin sesión iniciada';
+        emailEl.textContent = 'Ingresá con Google para emitir GPS';
+        photo.classList.add('hidden');
+        init.classList.remove('hidden');
+        init.textContent = 'C';
+        driverState.docId = null;
+      }
+    }
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged(renderDriverAuth);
+      fbAuth.getRedirectResult().then(res => {
+        if (res && res.user) showToast('Sesión iniciada como chofer');
+      }).catch(() => {});
+    } else {
+      renderDriverAuth(null);
+    }
+
+    if (fbDb) {
+      fbDb.collection('app_data').doc('routes').onSnapshot(doc => {
+        const badge = document.getElementById('cloudBadge');
+        badge.textContent = 'Nube OK';
+        badge.className = 'text-[10px] font-semibold px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 shrink-0';
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+          driverState.routes = doc.data().items;
+          renderRoutesSelect();
+        }
+      }, () => {
+        const badge = document.getElementById('cloudBadge');
+        badge.textContent = 'Sin permiso';
+        badge.className = 'text-[10px] font-semibold px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 shrink-0';
+      });
+    } else {
+      document.getElementById('cloudBadge').textContent = 'Offline';
+    }
+
+    renderRoutesSelect();
+
+    document.getElementById('btnDriverAuth').addEventListener('click', async () => {
+      if (!fbAuth) {
+        showToast('Firebase no disponible sin conexión');
+        return;
+      }
+      if (driverState.user) {
+        if (driverState.isTransmitting) await stopTrip();
+        await fbAuth.signOut();
+        showToast('Sesión cerrada');
+        return;
+      }
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        await fbAuth.signInWithPopup(provider);
+        showToast('Sesión iniciada');
+      } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+          await fbAuth.signInWithRedirect(provider);
+        } else if (err && err.code !== 'auth/popup-closed-by-user') {
+          showToast('Error Google: ' + (err.code || err.message));
+        }
+      }
+    });
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          driverState.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      try {
+        if (driverState.wakeLock) {
+          driverState.wakeLock.release();
+          driverState.wakeLock = null;
+        }
+      } catch (e) {}
+    }
+
+    function publishPosition(lat, lng, speedKmh, accuracyM, forceWrite = false) {
+      const now = Date.now();
+      document.getElementById('statSpeed').textContent = `${Math.round(speedKmh)} km/h`;
+      document.getElementById('statAcc').textContent = accuracyM ? `±${Math.round(accuracyM)} m` : 'Simulado';
+      document.getElementById('statCoords').textContent = `Coordenadas: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+      if (!forceWrite && now - driverState.lastWriteMs < 5500) return;
+      driverState.lastWriteMs = now;
+
+      if (!fbDb || !driverState.docId) return;
+      const routeId = document.getElementById('routeSelect').value;
+      const code = document.getElementById('busCodeInput').value.trim() || 'Coche en vivo';
+
+      fbDb.collection('buses_live').doc(driverState.docId).set({
+        routeId,
+        code,
+        lat,
+        lng,
+        speedKmh: Math.max(25, Math.round(speedKmh) || 60),
+        active: true,
+        driverEmail: driverState.user ? driverState.user.email : '',
+        updatedMs: now,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        driverState.sentCount += 1;
+        const d = new Date();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        const ss = String(d.getSeconds()).padStart(2, '0');
+        document.getElementById('statLastSync').textContent = `${hh}:${mm}:${ss}`;
+        document.getElementById('statCount').textContent = String(driverState.sentCount);
+      }).catch(err => {
+        console.warn('Error escribiendo GPS:', err);
+        showToast('Error al enviar GPS a Firebase');
+      });
+    }
+
+    function updateTripUI(active) {
+      const btn = document.getElementById('btnToggleTrip');
+      const lbl = document.getElementById('tripBtnLabel');
+      const pill = document.getElementById('liveStatusPill');
+      const routeSel = document.getElementById('routeSelect');
+      const codeInp = document.getElementById('busCodeInput');
+      const simChk = document.getElementById('chkSimMove');
+
+      routeSel.disabled = active;
+      codeInp.disabled = active;
+      simChk.disabled = active;
+
+      if (active) {
+        btn.className = 'live-ring w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-rose-600 hover:bg-rose-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]';
+        lbl.textContent = 'TERMINAR VIAJE';
+        pill.textContent = '● TRANSMITIENDO EN VIVO';
+        pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        btn.className = 'w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]';
+        lbl.textContent = 'INICIAR VIAJE EN VIVO';
+        pill.textContent = 'En espera';
+        pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-300';
+      }
+    }
+
+    async function startTrip() {
+      if (!driverState.user) {
+        showToast('Primero ingresá con tu cuenta de Google arriba');
+        return;
+      }
+      driverState.isTransmitting = true;
+      driverState.sentCount = 0;
+      driverState.lastWriteMs = 0;
+      document.getElementById('statCount').textContent = '0';
+      updateTripUI(true);
+      await requestWakeLock();
+
+      const simMode = document.getElementById('chkSimMove').checked;
+      if (simMode) {
+        driverState.simProgress = 0.15;
+        const route = driverState.routes.find(r => r.id === document.getElementById('routeSelect').value);
+        const p1 = (route && STOP_COORDS[route.from]) ? STOP_COORDS[route.from] : [-32.58107, -53.377029];
+        const p2 = (route && STOP_COORDS[route.to]) ? STOP_COORDS[route.to] : [-32.3681, -54.1697];
+        const emitSim = () => {
+          driverState.simProgress += 0.025;
+          if (driverState.simProgress >= 0.98) driverState.simProgress = 0.10;
+          const lat = p1[0] + (p2[0] - p1[0]) * driverState.simProgress;
+          const lng = p1[1] + (p2[1] - p1[1]) * driverState.simProgress;
+          publishPosition(lat, lng, 68, null, true);
+        };
+        emitSim();
+        driverState.simTimer = setInterval(emitSim, 6000);
+        showToast('Transmitiendo recorrido de prueba en vivo');
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        showToast('Este dispositivo no soporta GPS');
+        await stopTrip();
+        return;
+      }
+
+      driverState.watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, speed, accuracy } = pos.coords;
+          const kmh = speed && speed > 0 ? speed * 3.6 : 0;
+          publishPosition(latitude, longitude, kmh, accuracy, false);
+        },
+        (err) => {
+          showToast('Permiso de GPS denegado o sin señal (' + err.code + ')');
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+      showToast('GPS en vivo iniciado');
+    }
+
+    async function stopTrip() {
+      driverState.isTransmitting = false;
+      if (driverState.watchId !== null) {
+        navigator.geolocation.clearWatch(driverState.watchId);
+        driverState.watchId = null;
+      }
+      if (driverState.simTimer !== null) {
+        clearInterval(driverState.simTimer);
+        driverState.simTimer = null;
+      }
+      releaseWakeLock();
+      updateTripUI(false);
+
+      if (fbDb && driverState.docId) {
+        try {
+          await fbDb.collection('buses_live').doc(driverState.docId).set({
+            active: false,
+            updatedMs: Date.now(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        } catch (e) {}
+      }
+      showToast('Viaje finalizado');
+    }
+
+    document.getElementById('btnToggleTrip').addEventListener('click', () => {
+      if (driverState.isTransmitting) {
+        stopTrip();
+      } else {
+        startTrip();
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (driverState.isTransmitting && fbDb && driverState.docId) {
+        try {
+          fbDb.collection('buses_live').doc(driverState.docId).set({ active: false }, { merge: true });
+        } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
