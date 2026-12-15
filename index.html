@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.0</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.1</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -775,6 +775,49 @@
       };
     }
 
+    function getActiveBuses() {
+      if (!state.gpsOnline) return [];
+      if (state.realLiveBuses && state.realLiveBuses.length > 0) {
+        return state.realLiveBuses.map(rb => {
+          const route = state.routes.find(r => r.id === rb.routeId);
+          let prog = typeof rb.progress === 'number' ? rb.progress : 0;
+          if (route && rb.lat && rb.lng) {
+            const coords = getRoutePathCoords(route.from, route.to);
+            prog = projectStopOntoPath({ lat: rb.lat, lng: rb.lng }, coords).progress;
+          }
+          return {
+            id: rb.id,
+            code: rb.code || 'Ómnibus en vivo',
+            routeId: rb.routeId,
+            lat: rb.lat,
+            lng: rb.lng,
+            progress: prog,
+            speedKmh: Math.max(25, Number(rb.speedKmh) || 60),
+            isReal: true
+          };
+        });
+      }
+      return state.simBuses.map(b => ({ ...b, isReal: false }));
+    }
+
+    function updateGpsStatusBadge() {
+      const badge = document.getElementById('gpsStatusBadge');
+      if (!badge) return;
+      if (!state.gpsOnline) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Sin señal: Modo horario fijo';
+        return;
+      }
+      if (state.realLiveBuses && state.realLiveBuses.length > 0) {
+        const n = state.realLiveBuses.length;
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> GPS Real: ${n} ${n === 1 ? 'unidad en vivo' : 'unidades en vivo'}`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-sky-100 text-sky-800';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span> GPS Demo: ${state.simBuses.length} unidades simuladas`;
+      }
+    }
+
     function getLiveBusEtaForStop(stop, bus) {
       const route = state.routes.find(r => r.id === bus.routeId);
       if (!route) return null;
@@ -824,7 +867,7 @@
           <strong>Sin señal GPS en ruta:</strong> Mostrando horarios fijos programados como respaldo.
         </div>`;
       }
-      const matches = state.simBuses
+      const matches = getActiveBuses()
         .map(b => getLiveBusEtaForStop(stop, b))
         .filter(Boolean);
 
@@ -849,7 +892,7 @@
       const passing = getRoutesPassingStop(stop);
       let liveHtml = '';
       if (state.gpsOnline) {
-        const matches = state.simBuses.map(b => getLiveBusEtaForStop(stop, b)).filter(Boolean);
+        const matches = getActiveBuses().map(b => getLiveBusEtaForStop(stop, b)).filter(Boolean);
         if (matches.length > 0) {
           liveHtml = matches.map(m =>
             m.approaching
@@ -978,7 +1021,7 @@
       routeLayersGroup.clearLayers();
 
       // Dibujar líneas reales por carretera de los corredores
-      const selectedBus = state.selectedBusId ? state.simBuses.find(b => b.id === state.selectedBusId) : null;
+      const selectedBus = state.selectedBusId ? getActiveBuses().find(b => b.id === state.selectedBusId) : null;
       const selectedRouteId = selectedBus ? selectedBus.routeId : state.selectedRouteId;
 
       const uniquePairs = new Set();
@@ -1037,7 +1080,7 @@
     }
 
     function selectRouteCorridor(routeId) {
-      const liveBus = state.gpsOnline ? state.simBuses.find(b => b.routeId === routeId) : null;
+      const liveBus = getActiveBuses().find(b => b.routeId === routeId) || null;
       if (liveBus) {
         selectBus(liveBus.id);
         return;
@@ -1095,7 +1138,7 @@
     function selectBus(busId) {
       state.selectedRouteId = null;
       state.selectedBusId = busId;
-      const bus = state.simBuses.find(b => b.id === busId);
+      const bus = getActiveBuses().find(b => b.id === busId);
       if (!bus) return;
       const route = state.routes.find(r => r.id === bus.routeId);
       if (!route) return;
@@ -1151,7 +1194,16 @@
     }
 
     function updateBusMarkers() {
-      state.simBuses.forEach(bus => {
+      const activeBuses = getActiveBuses();
+      const activeIds = new Set(activeBuses.map(b => b.id));
+      Object.keys(busMarkers).forEach(existingId => {
+        if (!activeIds.has(existingId)) {
+          map.removeLayer(busMarkers[existingId]);
+          delete busMarkers[existingId];
+        }
+      });
+
+      activeBuses.forEach(bus => {
         const route = state.routes.find(r => r.id === bus.routeId);
         if (!route) return;
         const fromStop = getStopById(route.from);
@@ -1159,31 +1211,29 @@
         if (!fromStop || !toStop) return;
 
         const pathCoords = getRoutePathCoords(route.from, route.to);
-        const pos = getPointAlongPath(pathCoords, bus.progress);
-
-        if (!state.gpsOnline) {
-          if (busMarkers[bus.id]) {
-            map.removeLayer(busMarkers[bus.id]);
-            delete busMarkers[bus.id];
-          }
-          return;
-        }
+        const pos = (bus.isReal && bus.lat && bus.lng)
+          ? [bus.lat, bus.lng]
+          : getPointAlongPath(pathCoords, bus.progress);
 
         const totalKm = getPathTotalKm(pathCoords);
         const remKm = totalKm * (1 - bus.progress);
         const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
         const isSel = state.selectedBusId === bus.id;
+        const pinColor = bus.isReal
+          ? (isSel ? 'bg-emerald-700 ring-4 ring-emerald-300' : 'bg-emerald-600')
+          : (isSel ? 'bg-amber-600 ring-4 ring-amber-300' : 'bg-amber-500');
 
         const icon = L.divIcon({
           className: '',
           html: `<div class="flex flex-col items-center">
-            <div class="bus-pulse w-8 h-8 rounded-full ${isSel ? 'bg-amber-600 ring-4 ring-amber-300' : 'bg-amber-500'} border-2 border-white shadow-lg flex items-center justify-center text-white text-xs font-extrabold">🚌</div>
+            <div class="bus-pulse w-8 h-8 rounded-full ${pinColor} border-2 border-white shadow-lg flex items-center justify-center text-white text-xs font-extrabold">🚌</div>
           </div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 16]
         });
 
-        const tooltipText = `<b>${bus.code}</b><br>${route.name}<br>Llega a ${toStop.town} en ~${etaMin} min<br><span style="color:#0284c7;font-size:10px;">Tocá para ver su ruta</span>`;
+        const tag = bus.isReal ? '<span style="color:#059669;font-weight:700;">● GPS EN VIVO</span><br>' : '';
+        const tooltipText = `${tag}<b>${bus.code}</b><br>${route.name}<br>Llega a ${toStop.town} en ~${etaMin} min<br><span style="color:#0284c7;font-size:10px;">Tocá para ver su ruta</span>`;
 
         if (busMarkers[bus.id]) {
           busMarkers[bus.id].setLatLng(pos);
@@ -1527,14 +1577,15 @@
       }
 
       // Ordenar primero las líneas que tienen un ómnibus en ruta ahora
+      const activeBuses = getActiveBuses();
       const sorted = [...filtered].sort((a, b) => {
-        const aLive = state.gpsOnline && state.simBuses.some(bus => bus.routeId === a.id) ? 1 : 0;
-        const bLive = state.gpsOnline && state.simBuses.some(bus => bus.routeId === b.id) ? 1 : 0;
+        const aLive = activeBuses.some(bus => bus.routeId === a.id) ? 1 : 0;
+        const bLive = activeBuses.some(bus => bus.routeId === b.id) ? 1 : 0;
         return bLive - aLive;
       });
 
       sorted.forEach(route => {
-        const liveBus = state.gpsOnline ? state.simBuses.find(b => b.routeId === route.id) : null;
+        const liveBus = activeBuses.find(b => b.routeId === route.id) || null;
         const fromS = getStopById(route.from);
         const toS = getStopById(route.to);
         const coords = getRoutePathCoords(route.from, route.to);
@@ -1747,19 +1798,15 @@
     // Toggle GPS online/offline
     document.getElementById('btnToggleSignal').addEventListener('click', () => {
       state.gpsOnline = !state.gpsOnline;
-      const badge = document.getElementById('gpsStatusBadge');
       const btn = document.getElementById('btnToggleSignal');
       if (state.gpsOnline) {
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800';
-        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> GPS Ómnibus: En vivo (3 unidades)';
         btn.textContent = 'Simular sin señal';
         showToast('Señal GPS restaurada');
       } else {
-        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800';
-        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Sin señal: Modo horario fijo';
         btn.textContent = 'Restaurar señal GPS';
         showToast('Simulando pérdida de señal en ruta');
       }
+      updateGpsStatusBadge();
       updateBusMarkers();
       refreshAllViews();
     });
@@ -1943,6 +1990,9 @@
             }
           });
           state.realLiveBuses = live;
+          updateGpsStatusBadge();
+          updateBusMarkers();
+          refreshAllViews();
         }, err => console.warn('Firestore buses_live listener:', err));
       } catch (e) {
         setCloudBadge(false, 'Modo local');
@@ -2145,6 +2195,7 @@
     // 10. BUCLE DE SIMULACIÓN EN VIVO
     // ==============================
     startFirestoreSync();
+    updateGpsStatusBadge();
     renderUserMarker();
     selectStop('rio_branco', false);
     updateBusMarkers();
@@ -2160,7 +2211,7 @@
       });
       updateBusMarkers();
       if (state.activeTab === 'mapa' && state.gpsOnline && state.selectedBusId) {
-        const b = state.simBuses.find(x => x.id === state.selectedBusId);
+        const b = getActiveBuses().find(x => x.id === state.selectedBusId);
         if (b) {
           const r = state.routes.find(rt => rt.id === b.routeId);
           if (r) {
