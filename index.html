@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.1</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.2</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -162,7 +162,28 @@
               <h2 id="stopTitle" class="text-lg font-bold text-slate-900">Tocá una parada en el mapa</h2>
               <p id="stopSubtitle" class="text-xs text-slate-500">Seleccioná cualquier localidad (Melo, Río Branco, Lago Merín, Aceguá, Fraile Muerto, Santa Clara o Noblía) para ver líneas y próximos horarios.</p>
             </div>
-            <span id="stopTelBadge" class="hidden text-[11px] bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-medium shrink-0"></span>
+            <div class="flex flex-col items-end gap-1.5 shrink-0">
+              <span id="stopTelBadge" class="hidden text-[11px] bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-medium"></span>
+              <button id="btnStopAlarm" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shadow-xs">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
+                <span id="btnStopAlarmLabel">Avisarme a 10 km</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="armedAlarmBanner" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping shrink-0"></span>
+              <div class="min-w-0">
+                <div id="armedAlarmTitle" class="text-xs font-bold text-amber-950 truncate">Alarma activa (10 km)</div>
+                <div id="armedAlarmDistance" class="text-[11px] text-amber-800 truncate">Calculando distancia...</div>
+              </div>
+            </div>
+            <button id="btnCancelArmedAlarm" class="text-[11px] font-semibold bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg shrink-0 transition">
+              Cancelar
+            </button>
           </div>
 
           <div id="stopLiveEtaBox" class="hidden rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-2">
@@ -385,6 +406,25 @@
     </div>
   </div>
 
+  <!-- MODAL: Alarma de Bajada (< 10 km) -->
+  <div id="modalAlarmTriggered" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-amber-400 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-full bg-amber-100 text-amber-600 flex items-center justify-center animate-bounce">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+      </div>
+      <div class="space-y-1">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">¡Atención! Próxima parada</span>
+        <h3 id="alarmModalStopName" class="text-xl font-extrabold text-slate-900 pt-1">Tu parada</h3>
+        <p id="alarmModalDistText" class="text-sm text-slate-600">Estás a menos de 10 km de tu destino.</p>
+      </div>
+      <button id="btnDismissAlarm" class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-md transition">
+        Silenciar / Entendido
+      </button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[600] bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
 
@@ -530,6 +570,7 @@
       currentUser: null,
       cloudConnected: false,
       realLiveBuses: [],
+      stopAlarm: { stopId: null, radiusKm: 10, triggered: false, audioCtx: null },
       userLocation: { lat: -32.5931, lng: -53.3788, accuracy: null, label: 'Río Branco (Centro)' },
       followUser: false,
       geoWatchId: null,
@@ -933,6 +974,138 @@
       window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
+    function playAlarmChime() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 450]);
+      } catch (e) {}
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = state.stopAlarm.audioCtx || new AudioCtx();
+        state.stopAlarm.audioCtx = ctx;
+        if (ctx.state === 'suspended') ctx.resume();
+        const notes = [659.25, 880, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.22);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.22);
+          gain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + idx * 0.22 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.22 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.22);
+          osc.stop(ctx.currentTime + idx * 0.22 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function renderAlarmUI() {
+      const btn = document.getElementById('btnStopAlarm');
+      const lbl = document.getElementById('btnStopAlarmLabel');
+      const banner = document.getElementById('armedAlarmBanner');
+      const titleEl = document.getElementById('armedAlarmTitle');
+      if (!btn || !lbl || !banner) return;
+
+      const isBusView = Boolean(state.selectedBusId || state.selectedRouteId);
+      btn.classList.toggle('hidden', isBusView);
+
+      const armedId = state.stopAlarm.stopId;
+      const isThisArmed = armedId && armedId === state.selectedStopId;
+      if (isThisArmed) {
+        btn.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-emerald-400 bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs';
+        lbl.textContent = 'Alarma activa (10 km)';
+      } else {
+        btn.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shadow-xs';
+        lbl.textContent = 'Avisarme a 10 km';
+      }
+
+      if (armedId) {
+        const armedStop = getStopById(armedId);
+        banner.classList.remove('hidden');
+        if (titleEl && armedStop) {
+          titleEl.textContent = `Campanita activa: ${armedStop.name} (< ${state.stopAlarm.radiusKm} km)`;
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function checkStopAlarm() {
+      const armedId = state.stopAlarm.stopId;
+      if (!armedId) return;
+      const stop = getStopById(armedId);
+      if (!stop) return;
+
+      const activeBuses = getActiveBuses();
+      const busEtas = activeBuses
+        .map(b => getLiveBusEtaForStop(stop, b))
+        .filter(e => e && e.approaching);
+
+      let distKm = haversineKm(state.userLocation.lat, state.userLocation.lng, stop.lat, stop.lng);
+      let sourceLabel = 'Tu ubicación';
+      if (busEtas.length > 0) {
+        busEtas.sort((a, b) => a.diffKm - b.diffKm);
+        distKm = busEtas[0].diffKm;
+        sourceLabel = busEtas[0].bus.code;
+      }
+
+      const distEl = document.getElementById('armedAlarmDistance');
+      if (distEl) {
+        distEl.textContent = `${sourceLabel} está a ${distKm.toFixed(1)} km de la parada`;
+      }
+
+      if (!state.stopAlarm.triggered && distKm <= state.stopAlarm.radiusKm) {
+        state.stopAlarm.triggered = true;
+        playAlarmChime();
+        document.getElementById('alarmModalStopName').textContent = stop.name;
+        document.getElementById('alarmModalDistText').textContent = `${sourceLabel} entró en el rango de ${state.stopAlarm.radiusKm} km (a ${distKm.toFixed(1)} km). ¡Preparate para bajar!`;
+        document.getElementById('modalAlarmTriggered').classList.remove('hidden');
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('CerroLargo Bus — Próxima parada', {
+              body: `${stop.name} está a ${distKm.toFixed(1)} km. ¡Preparate para bajar!`
+            });
+          }
+        } catch (e) {}
+      }
+    }
+
+    function toggleStopAlarm(stopId) {
+      if (!stopId) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx && !state.stopAlarm.audioCtx) {
+          state.stopAlarm.audioCtx = new AudioCtx();
+        }
+        if (state.stopAlarm.audioCtx && state.stopAlarm.audioCtx.state === 'suspended') {
+          state.stopAlarm.audioCtx.resume();
+        }
+      } catch (e) {}
+
+      if (state.stopAlarm.stopId === stopId) {
+        state.stopAlarm.stopId = null;
+        state.stopAlarm.triggered = false;
+        renderAlarmUI();
+        showToast('Alarma de parada cancelada');
+        return;
+      }
+
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch (e) {}
+
+      const stop = getStopById(stopId);
+      state.stopAlarm.stopId = stopId;
+      state.stopAlarm.triggered = false;
+      renderAlarmUI();
+      showToast(`Campanita activada para ${stop ? stop.name : 'esta parada'} (10 km)`);
+      checkStopAlarm();
+    }
+
     function getDayLabelEs() {
       const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
       return 'Hoy: ' + days[new Date().getDay()];
@@ -1095,6 +1268,7 @@
       const totalKm = getPathTotalKm(coords);
 
       renderStopsAndCorridors();
+      renderAlarmUI();
       if (coords.length > 1) {
         map.fitBounds(coords, { padding: [45, 45], animate: true });
       }
@@ -1150,6 +1324,7 @@
       const etaMin = Math.max(1, Math.round((remKm / bus.speedKmh) * 60));
 
       renderStopsAndCorridors();
+      renderAlarmUI();
       if (coords.length > 1) {
         map.fitBounds(coords, { padding: [45, 45], animate: true });
       }
@@ -1270,6 +1445,7 @@
       telBadge.textContent = `Tel: ${stop.tel}`;
       telBadge.classList.remove('hidden');
       document.getElementById('currentDayLabel').textContent = getDayLabelEs();
+      renderAlarmUI();
 
       // Buses en vivo que van hacia o salen desde esta parada
       const liveBox = document.getElementById('stopLiveEtaBox');
@@ -1993,11 +2169,28 @@
           updateGpsStatusBadge();
           updateBusMarkers();
           refreshAllViews();
+          checkStopAlarm();
         }, err => console.warn('Firestore buses_live listener:', err));
       } catch (e) {
         setCloudBadge(false, 'Modo local');
       }
     }
+
+    document.getElementById('btnStopAlarm').addEventListener('click', () => {
+      toggleStopAlarm(state.selectedStopId);
+    });
+    document.getElementById('btnCancelArmedAlarm').addEventListener('click', () => {
+      state.stopAlarm.stopId = null;
+      state.stopAlarm.triggered = false;
+      renderAlarmUI();
+      showToast('Alarma cancelada');
+    });
+    document.getElementById('btnDismissAlarm').addEventListener('click', () => {
+      document.getElementById('modalAlarmTriggered').classList.add('hidden');
+      state.stopAlarm.stopId = null;
+      state.stopAlarm.triggered = false;
+      renderAlarmUI();
+    });
 
     document.getElementById('btnGoogleAuth').addEventListener('click', () => {
       document.getElementById('modalAuth').classList.remove('hidden');
@@ -2210,6 +2403,7 @@
         if (bus.progress >= 1) bus.progress = 0.05;
       });
       updateBusMarkers();
+      checkStopAlarm();
       if (state.activeTab === 'mapa' && state.gpsOnline && state.selectedBusId) {
         const b = getActiveBuses().find(x => x.id === state.selectedBusId);
         if (b) {
