@@ -43,7 +43,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-base text-white truncate">Modo Chofer</h1>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.1</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.2</span>
           </div>
           <p class="text-xs text-slate-400 truncate">CerroLargo Bus • Emisor GPS</p>
         </div>
@@ -73,20 +73,19 @@
       <!-- Trip Configuration -->
       <section class="space-y-3.5">
         <div>
-          <label for="catalogBusSelect" class="block text-xs font-semibold text-amber-300 mb-1.5">Ómnibus creados (desde Admin / Empresa)</label>
-          <select id="catalogBusSelect" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-amber-500/40 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
-            <option value="">Elegir ómnibus creado o configurar abajo...</option>
+          <label for="companySelect" class="block text-xs font-semibold text-sky-300 mb-1.5">1. Elegí la empresa</label>
+          <select id="companySelect" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-sky-500/40 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
           </select>
         </div>
 
         <div>
-          <label for="routeSelect" class="block text-xs font-semibold text-slate-300 mb-1.5">1. Elegí la línea / recorrido</label>
-          <select id="routeSelect" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <label for="routeSelect" class="block text-xs font-semibold text-amber-300 mb-1.5">2. Horario / recorrido disponible de esa empresa</label>
+          <select id="routeSelect" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-amber-500/40 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
           </select>
         </div>
 
         <div>
-          <label for="busCodeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">2. Número de coche / empresa</label>
+          <label for="busCodeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">3. Nombre / Nº de coche que verán los pasajeros</label>
           <input id="busCodeInput" type="text" placeholder="Ej: Coche 14 • La Flotta" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
         </div>
       </section>
@@ -170,19 +169,19 @@
     }
 
     const DEFAULT_ROUTES = [
-      { id: 'melo-rb', company: 'La Flotta', name: 'Melo - Río Branco', from: 'melo', to: 'rio_branco' },
-      { id: 'rb-melo', company: 'La Flotta', name: 'Río Branco - Melo', from: 'rio_branco', to: 'melo' },
-      { id: 'melo-lm', company: 'La Flotta', name: 'Melo - Lago Merín', from: 'melo', to: 'lago_merin' },
-      { id: 'lm-melo', company: 'La Flotta', name: 'Lago Merín - Melo', from: 'lago_merin', to: 'melo' },
-      { id: 'rb-lm', company: 'La Flotta', name: 'Río Branco - Lago Merín', from: 'rio_branco', to: 'lago_merin' },
-      { id: 'lm-rb', company: 'La Flotta', name: 'Lago Merín - Río Branco', from: 'lago_merin', to: 'rio_branco' },
-      { id: 'melo-fm', company: 'La Flotta', name: 'Melo - Fraile Muerto', from: 'melo', to: 'fraile_muerto' },
-      { id: 'fm-melo', company: 'La Flotta', name: 'Fraile Muerto - Melo', from: 'fraile_muerto', to: 'melo' },
-      { id: 'melo-sc', company: 'La Flotta', name: 'Melo - Santa Clara', from: 'melo', to: 'santa_clara' },
-      { id: 'sc-melo', company: 'La Flotta', name: 'Santa Clara - Melo', from: 'santa_clara', to: 'melo' },
-      { id: 'melo-ac', company: 'La Flotta', name: 'Melo - Aceguá', from: 'melo', to: 'acegua' },
-      { id: 'ac-melo', company: 'La Flotta', name: 'Aceguá - Melo', from: 'acegua', to: 'melo' },
-      { id: 'nob-melo', company: 'La Flotta', name: 'Noblía - Melo', from: 'noblia', to: 'melo' }
+      { id: 'melo-rb', company: 'La Flotta', name: 'Melo - Río Branco', from: 'melo', to: 'rio_branco', times: [{ time: '08:00', days: 'Lunes a Viernes' }, { time: '14:00', days: 'Todos Los Días' }, { time: '18:00', days: 'Todos Los Días' }] },
+      { id: 'rb-melo', company: 'La Flotta', name: 'Río Branco - Melo', from: 'rio_branco', to: 'melo', times: [{ time: '07:00', days: 'Lunes a Viernes' }, { time: '11:00', days: 'Lunes a Viernes' }, { time: '16:00', days: 'Sábado y Domingo' }, { time: '19:00', days: 'Todos Los Días' }] },
+      { id: 'melo-lm', company: 'La Flotta', name: 'Melo - Lago Merín', from: 'melo', to: 'lago_merin', times: [{ time: '14:00', days: 'Todos Los Días' }] },
+      { id: 'lm-melo', company: 'La Flotta', name: 'Lago Merín - Melo', from: 'lago_merin', to: 'melo', times: [{ time: '18:00', days: 'Todos Los Días' }] },
+      { id: 'rb-lm', company: 'La Flotta', name: 'Río Branco - Lago Merín', from: 'rio_branco', to: 'lago_merin', times: [{ time: '16:00', days: 'Todos Los Días' }] },
+      { id: 'lm-rb', company: 'La Flotta', name: 'Lago Merín - Río Branco', from: 'lago_merin', to: 'rio_branco', times: [{ time: '18:00', days: 'Todos Los Días' }] },
+      { id: 'melo-fm', company: 'La Flotta', name: 'Melo - Fraile Muerto', from: 'melo', to: 'fraile_muerto', times: [{ time: '12:00', days: 'Lunes a Viernes' }] },
+      { id: 'fm-melo', company: 'La Flotta', name: 'Fraile Muerto - Melo', from: 'fraile_muerto', to: 'melo', times: [{ time: '13:00', days: 'Lunes a Viernes' }] },
+      { id: 'melo-sc', company: 'La Flotta', name: 'Melo - Santa Clara', from: 'melo', to: 'santa_clara', times: [{ time: '15:45', days: 'Lunes a Viernes' }] },
+      { id: 'sc-melo', company: 'La Flotta', name: 'Santa Clara - Melo', from: 'santa_clara', to: 'melo', times: [{ time: '06:30', days: 'Lunes a Viernes' }] },
+      { id: 'melo-ac', company: 'La Flotta', name: 'Melo - Aceguá', from: 'melo', to: 'acegua', times: [{ time: '06:00', days: 'Lunes a Viernes' }, { time: '08:50', days: 'Lunes a Sábado' }, { time: '14:00', days: 'Todos Los Días' }, { time: '17:00', days: 'Lunes a Viernes' }] },
+      { id: 'ac-melo', company: 'La Flotta', name: 'Aceguá - Melo', from: 'acegua', to: 'melo', times: [{ time: '10:00', days: 'Lunes a Viernes' }, { time: '12:00', days: 'Lunes a Sábado' }, { time: '17:00', days: 'Todos Los Días' }] },
+      { id: 'nob-melo', company: 'La Flotta', name: 'Noblía - Melo', from: 'noblia', to: 'melo', times: [{ time: '07:00', days: 'Lunes a Viernes' }] }
     ];
 
     const STOP_COORDS = {
@@ -198,6 +197,7 @@
     const driverState = {
       user: null,
       routes: DEFAULT_ROUTES,
+      companies: [{ id: 'la_flotta', name: 'La Flotta' }],
       busCatalog: [],
       isTransmitting: false,
       watchId: null,
@@ -217,54 +217,98 @@
       window._tTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    function renderCatalogSelect() {
-      const sel = document.getElementById('catalogBusSelect');
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = '<option value="">Elegir ómnibus creado o configurar abajo...</option>';
-      driverState.busCatalog.forEach(b => {
-        const rt = driverState.routes.find(r => r.id === b.routeId);
-        const opt = document.createElement('option');
-        opt.value = b.id;
-        opt.textContent = `${b.code} — ${rt ? rt.name : b.routeId}`;
-        sel.appendChild(opt);
-      });
-      if (prev && driverState.busCatalog.some(b => b.id === prev)) sel.value = prev;
+    function syncBusCodeForSelection() {
+      const company = document.getElementById('companySelect').value;
+      const routeId = document.getElementById('routeSelect').value;
+      const catalogMatch = driverState.busCatalog.find(b => b.routeId === routeId && b.company === company)
+        || driverState.busCatalog.find(b => b.company === company);
+      const codeInput = document.getElementById('busCodeInput');
+      if (catalogMatch) {
+        codeInput.value = catalogMatch.code;
+      } else {
+        codeInput.value = `${company} • En vivo`;
+      }
+      try { localStorage.setItem('clb_driver_code', codeInput.value); } catch (e) {}
     }
 
-    function renderRoutesSelect() {
-      const sel = document.getElementById('routeSelect');
+    function renderCompanySelect() {
+      const sel = document.getElementById('companySelect');
+      if (!sel) return;
       const prev = sel.value;
+      const names = new Set();
+      driverState.companies.forEach(c => { if (c.name) names.add(c.name); });
+      driverState.routes.forEach(r => { if (r.company) names.add(r.company); });
       sel.innerHTML = '';
-      driverState.routes.forEach(r => {
+      Array.from(names).forEach(name => {
         const opt = document.createElement('option');
-        opt.value = r.id;
-        opt.textContent = `${r.name} (${r.company || 'La Flotta'})`;
+        opt.value = name;
+        opt.textContent = name;
         sel.appendChild(opt);
       });
-      if (prev && driverState.routes.some(r => r.id === prev)) {
+      if (prev && names.has(prev)) {
         sel.value = prev;
       } else {
         try {
-          const savedRoute = localStorage.getItem('clb_driver_route');
-          if (savedRoute && driverState.routes.some(r => r.id === savedRoute)) sel.value = savedRoute;
+          const savedComp = localStorage.getItem('clb_driver_company');
+          if (savedComp && names.has(savedComp)) sel.value = savedComp;
         } catch (e) {}
       }
+      renderRoutesSelect(false);
     }
 
-    // Restore saved bus code
-    try {
-      const savedCode = localStorage.getItem('clb_driver_code');
-      document.getElementById('busCodeInput').value = savedCode || 'Coche 14 • La Flotta';
-    } catch (e) {
-      document.getElementById('busCodeInput').value = 'Coche 14 • La Flotta';
+    function renderRoutesSelect(keepSaved = true) {
+      const comp = document.getElementById('companySelect').value;
+      const sel = document.getElementById('routeSelect');
+      const prev = sel.value;
+      sel.innerHTML = '';
+
+      const compRoutes = driverState.routes.filter(r => (r.company || 'La Flotta') === comp);
+      if (compRoutes.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Sin recorridos cargados para esta empresa';
+        sel.appendChild(opt);
+        return;
+      }
+
+      compRoutes.forEach(r => {
+        const timesArr = Array.isArray(r.times) ? r.times : [];
+        if (timesArr.length > 0) {
+          timesArr.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = r.id;
+            opt.textContent = `${r.name} • ${t.time} hs (${t.days})`;
+            sel.appendChild(opt);
+          });
+        } else {
+          const opt = document.createElement('option');
+          opt.value = r.id;
+          opt.textContent = `${r.name} (Sin horario fijo)`;
+          sel.appendChild(opt);
+        }
+      });
+
+      if (prev && compRoutes.some(r => r.id === prev)) {
+        sel.value = prev;
+      } else if (keepSaved) {
+        try {
+          const savedRoute = localStorage.getItem('clb_driver_route');
+          if (savedRoute && compRoutes.some(r => r.id === savedRoute)) sel.value = savedRoute;
+        } catch (e) {}
+      }
+      syncBusCodeForSelection();
     }
 
-    document.getElementById('busCodeInput').addEventListener('input', (e) => {
-      try { localStorage.setItem('clb_driver_code', e.target.value); } catch (err) {}
+    document.getElementById('companySelect').addEventListener('change', (e) => {
+      try { localStorage.setItem('clb_driver_company', e.target.value); } catch (err) {}
+      renderRoutesSelect(false);
     });
     document.getElementById('routeSelect').addEventListener('change', (e) => {
       try { localStorage.setItem('clb_driver_route', e.target.value); } catch (err) {}
+      syncBusCodeForSelection();
+    });
+    document.getElementById('busCodeInput').addEventListener('input', (e) => {
+      try { localStorage.setItem('clb_driver_code', e.target.value); } catch (err) {}
     });
 
     function renderDriverAuth(user) {
@@ -319,8 +363,7 @@
         badge.className = 'text-[10px] font-semibold px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 shrink-0';
         if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
           driverState.routes = doc.data().items;
-          renderRoutesSelect();
-          renderCatalogSelect();
+          renderCompanySelect();
         }
       }, () => {
         const badge = document.getElementById('cloudBadge');
@@ -328,30 +371,24 @@
         badge.className = 'text-[10px] font-semibold px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 shrink-0';
       });
 
+      fbDb.collection('app_data').doc('companies').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+          driverState.companies = doc.data().items;
+          renderCompanySelect();
+        }
+      }, () => {});
+
       fbDb.collection('app_data').doc('buses_catalog').onSnapshot(doc => {
         if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
           driverState.busCatalog = doc.data().items;
-          renderCatalogSelect();
+          syncBusCodeForSelection();
         }
       }, () => {});
     } else {
       document.getElementById('cloudBadge').textContent = 'Offline';
     }
 
-    renderRoutesSelect();
-    renderCatalogSelect();
-
-    document.getElementById('catalogBusSelect').addEventListener('change', (e) => {
-      const b = driverState.busCatalog.find(x => x.id === e.target.value);
-      if (!b) return;
-      document.getElementById('busCodeInput').value = b.code;
-      try { localStorage.setItem('clb_driver_code', b.code); } catch (err) {}
-      if (b.routeId && driverState.routes.some(r => r.id === b.routeId)) {
-        document.getElementById('routeSelect').value = b.routeId;
-        try { localStorage.setItem('clb_driver_route', b.routeId); } catch (err) {}
-      }
-      showToast(`Seleccionado: ${b.code}`);
-    });
+    renderCompanySelect();
 
     document.getElementById('btnDriverAuth').addEventListener('click', async () => {
       if (!fbAuth) {
