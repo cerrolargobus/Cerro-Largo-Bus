@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.3</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.4</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -354,12 +354,12 @@
         </div>
         <div id="newRouteForm" class="hidden bg-white border border-emerald-200 rounded-xl p-3 space-y-2">
           <select id="newRouteCompany" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select id="newRouteFrom" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
             <select id="newRouteTo" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="newRouteFirstTime" type="time" value="12:00" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="newRouteFirstTime" type="time" value="12:00" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
             <select id="newRouteDays" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
               <option value="Todos Los Días">Todos Los Días</option>
               <option value="Lunes a Viernes">Lunes a Viernes</option>
@@ -420,7 +420,7 @@
           <label class="block text-xs font-semibold text-slate-700 mb-1">Elegir recorrido</label>
           <select id="adminRouteSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
         </div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Hora de salida</label>
             <input id="adminTimeInput" type="time" value="15:30" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
@@ -900,7 +900,10 @@
       } else {
         const proj = projectStopOntoPath(stop, coords);
         if (stop.servesRoutes) {
-          if (stop.servesRoutes.includes(route.id)) {
+          const sameCorridorServed = state.routes.some(sr =>
+            stop.servesRoutes.includes(sr.id) && sr.from === route.from && sr.to === route.to
+          );
+          if (stop.servesRoutes.includes(route.id) || sameCorridorServed) {
             matches = true;
             progress = proj.progress;
           }
@@ -1988,11 +1991,16 @@
               a ${stop.distKm.toFixed(1)} km
             </span>
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="space-y-1.5">
             ${passing.map(info => {
-              const nextT = info.times[0];
-              const tLbl = nextT ? (info.isOrigin ? nextT.originTime : '~' + nextT.estTime) + ' hs' : '';
-              return `<span class="text-[11px] bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md font-medium">${info.route.name}${tLbl ? ' • ' + tLbl : ''}</span>`;
+              const allTimes = info.times.map(t => (info.isOrigin ? t.originTime : '~' + t.estTime) + ' hs').join(', ');
+              return `<div class="text-[11px] bg-slate-50 border border-slate-200 text-slate-800 px-2.5 py-1.5 rounded-lg">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900">${info.route.name}</span>
+                  <span class="text-[10px] font-semibold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded">${info.route.company}</span>
+                </div>
+                <div class="text-slate-600 mt-0.5">${allTimes || 'Sin horarios cargados'}</div>
+              </div>`;
             }).join('')}
           </div>
           <div class="flex items-center justify-between pt-1">
