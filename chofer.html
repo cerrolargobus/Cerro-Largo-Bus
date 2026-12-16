@@ -43,7 +43,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-base text-white truncate">Modo Chofer</h1>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.2</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.3</span>
           </div>
           <p class="text-xs text-slate-400 truncate">CerroLargo Bus • Emisor GPS</p>
         </div>
@@ -134,6 +134,7 @@
         </div>
 
         <p id="statCoords" class="text-[11px] font-mono text-slate-400 text-center pt-1">Coordenadas: esperando inicio...</p>
+        <p id="statAutoStop" class="hidden text-[11px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-center"></p>
       </section>
 
       <div class="text-center text-[11px] text-slate-400 leading-relaxed">
@@ -206,8 +207,20 @@
       wakeLock: null,
       lastWriteMs: 0,
       sentCount: 0,
-      docId: null
+      docId: null,
+      stopsMap: { ...STOP_COORDS },
+      arrivedAnchor: null,
+      autoStopTimer: null
     };
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -384,6 +397,16 @@
           syncBusCodeForSelection();
         }
       }, () => {});
+
+      fbDb.collection('app_data').doc('stops').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
+          doc.data().items.forEach(st => {
+            if (st && st.id && st.lat && st.lng) {
+              driverState.stopsMap[st.id] = [st.lat, st.lng];
+            }
+          });
+        }
+      }, () => {});
     } else {
       document.getElementById('cloudBadge').textContent = 'Offline';
     }
@@ -432,11 +455,56 @@
       } catch (e) {}
     }
 
+    const DEST_RADIUS_KM = 0.35;
+    const IDLE_AUTOSTOP_MS = 5 * 60 * 1000;
+
+    function updateAutoStopBanner() {
+      const el = document.getElementById('statAutoStop');
+      if (!el) return;
+      if (!driverState.isTransmitting || !driverState.arrivedAnchor) {
+        el.classList.add('hidden');
+        return;
+      }
+      const elapsed = Date.now() - driverState.arrivedAnchor.sinceMs;
+      const remSec = Math.max(0, Math.ceil((IDLE_AUTOSTOP_MS - elapsed) / 1000));
+      const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+      const ss = String(remSec % 60).padStart(2, '0');
+      el.textContent = `En destino final • Auto-cierre en ${mm}:${ss} si sigue detenido`;
+      el.classList.remove('hidden');
+      if (elapsed >= IDLE_AUTOSTOP_MS) {
+        stopTrip('Viaje finalizado automáticamente: llegaste a destino (5 min detenido)');
+      }
+    }
+
+    function checkFinalDestinationAutoStop(lat, lng, speedKmh) {
+      const routeId = document.getElementById('routeSelect').value;
+      const route = driverState.routes.find(r => r.id === routeId);
+      if (!route || !route.to) return;
+      const destCoord = driverState.stopsMap[route.to];
+      if (!destCoord) return;
+
+      const distKm = haversineKm(lat, lng, destCoord[0], destCoord[1]);
+      if (distKm <= DEST_RADIUS_KM) {
+        if (!driverState.arrivedAnchor) {
+          driverState.arrivedAnchor = { lat, lng, sinceMs: Date.now() };
+        } else {
+          const movedKm = haversineKm(driverState.arrivedAnchor.lat, driverState.arrivedAnchor.lng, lat, lng);
+          if (movedKm > 0.08 || speedKmh >= 12) {
+            driverState.arrivedAnchor = { lat, lng, sinceMs: Date.now() };
+          }
+        }
+      } else {
+        driverState.arrivedAnchor = null;
+      }
+      updateAutoStopBanner();
+    }
+
     function publishPosition(lat, lng, speedKmh, accuracyM, forceWrite = false) {
       const now = Date.now();
       document.getElementById('statSpeed').textContent = `${Math.round(speedKmh)} km/h`;
       document.getElementById('statAcc').textContent = accuracyM ? `±${Math.round(accuracyM)} m` : 'Simulado';
       document.getElementById('statCoords').textContent = `Coordenadas: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      checkFinalDestinationAutoStop(lat, lng, speedKmh);
 
       if (!forceWrite && now - driverState.lastWriteMs < 5500) return;
       driverState.lastWriteMs = now;
@@ -502,6 +570,9 @@
       driverState.isTransmitting = true;
       driverState.sentCount = 0;
       driverState.lastWriteMs = 0;
+      driverState.arrivedAnchor = null;
+      if (driverState.autoStopTimer) clearInterval(driverState.autoStopTimer);
+      driverState.autoStopTimer = setInterval(updateAutoStopBanner, 1000);
       document.getElementById('statCount').textContent = '0';
       updateTripUI(true);
       await requestWakeLock();
@@ -545,8 +616,14 @@
       showToast('GPS en vivo iniciado');
     }
 
-    async function stopTrip() {
+    async function stopTrip(customMsg) {
       driverState.isTransmitting = false;
+      driverState.arrivedAnchor = null;
+      if (driverState.autoStopTimer) {
+        clearInterval(driverState.autoStopTimer);
+        driverState.autoStopTimer = null;
+      }
+      updateAutoStopBanner();
       if (driverState.watchId !== null) {
         navigator.geolocation.clearWatch(driverState.watchId);
         driverState.watchId = null;
@@ -567,7 +644,7 @@
           }, { merge: true });
         } catch (e) {}
       }
-      showToast('Viaje finalizado');
+      showToast(typeof customMsg === 'string' ? customMsg : 'Viaje finalizado');
     }
 
     document.getElementById('btnToggleTrip').addEventListener('click', () => {

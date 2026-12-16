@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.5</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.6</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -679,6 +679,7 @@
       currentUser: null,
       cloudConnected: false,
       realLiveBuses: [],
+      busDetourPaths: {},
       stopAlarm: { stopId: null, radiusKm: 10, triggered: false, audioCtx: null },
       userLocation: { lat: -32.5931, lng: -53.3788, accuracy: null, label: 'Río Branco (Centro)' },
       followUser: false,
@@ -781,6 +782,85 @@
           saveRoadCache();
         }
       } catch (e) {}
+    }
+
+    function getUpcomingStopsForBus(bus, route, busProgress) {
+      const standardCoords = getRoutePathCoords(route.from, route.to);
+      const upcoming = [];
+      STOPS.forEach(st => {
+        if (st.id === route.from) return;
+        const info = getStopPassagesForRoute(st, route);
+        if (!info) return;
+        const stProg = st.id === route.to ? 1 : projectStopOntoPath(st, standardCoords).progress;
+        if (stProg >= Math.max(0.01, busProgress - 0.015)) {
+          upcoming.push({ stop: st, prog: stProg });
+        }
+      });
+      upcoming.sort((a, b) => a.prog - b.prog);
+      const dest = getStopById(route.to);
+      if (dest && !upcoming.some(u => u.stop.id === dest.id)) {
+        upcoming.push({ stop: dest, prog: 1 });
+      }
+      return upcoming.map(u => u.stop);
+    }
+
+    async function updateBusDetourRoutes() {
+      const activeReal = getActiveBuses().filter(b => b.isReal && b.lat && b.lng);
+      const activeIds = new Set(activeReal.map(b => b.id));
+      Object.keys(state.busDetourPaths).forEach(id => {
+        if (!activeIds.has(id)) delete state.busDetourPaths[id];
+      });
+
+      for (const bus of activeReal) {
+        const route = state.routes.find(r => r.id === bus.routeId);
+        if (!route) continue;
+        const stdCoords = getRoutePathCoords(route.from, route.to);
+        const proj = projectStopOntoPath({ lat: bus.lat, lng: bus.lng }, stdCoords);
+
+        if (proj.distKm <= 0.06) {
+          if (state.busDetourPaths[bus.id]) {
+            delete state.busDetourPaths[bus.id];
+            renderStopsAndCorridors();
+          }
+          continue;
+        }
+
+        if (proj.distKm > 0.08) {
+          const cached = state.busDetourPaths[bus.id];
+          const now = Date.now();
+          if (cached) {
+            const movedKm = haversineKm(cached.lastLat, cached.lastLng, bus.lat, bus.lng);
+            if (movedKm < 0.10 || (now - cached.lastFetchMs) < 8000) continue;
+          }
+
+          const upcomingStops = getUpcomingStopsForBus(bus, route, proj.progress);
+          if (upcomingStops.length === 0) continue;
+          // Limit waypoints to keep OSRM fast: nearest 3 upcoming stops + final destination
+          const destStop = upcomingStops[upcomingStops.length - 1];
+          const selectedStops = upcomingStops.slice(0, 3);
+          if (!selectedStops.some(s => s.id === destStop.id)) selectedStops.push(destStop);
+
+          const pts = [[bus.lng, bus.lat], ...selectedStops.map(s => [s.lng, s.lat])];
+          const coordsParam = pts.map(p => `${p[0]},${p[1]}`).join(';');
+          try {
+            const url = `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`;
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            const data = await res.json();
+            if (data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates) {
+              const detourCoords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+              state.busDetourPaths[bus.id] = {
+                coords: detourCoords,
+                lastLat: bus.lat,
+                lastLng: bus.lng,
+                lastFetchMs: Date.now(),
+                nextStopName: selectedStops[0] ? selectedStops[0].name : destStop.name
+              };
+              renderStopsAndCorridors();
+            }
+          } catch (e) {}
+        }
+      }
     }
 
     async function loadAllRealRoads() {
@@ -1346,6 +1426,18 @@
         }
       }
 
+      // Dibujar desvíos recalculados en tiempo real para ómnibus fuera de ruta
+      Object.entries(state.busDetourPaths).forEach(([busId, detour]) => {
+        if (detour && Array.isArray(detour.coords) && detour.coords.length > 1) {
+          L.polyline(detour.coords, {
+            color: '#10b981',
+            weight: 5,
+            opacity: 0.92,
+            dashArray: '10, 6'
+          }).addTo(routeLayersGroup);
+        }
+      });
+
       // Marcadores de paradas
       STOPS.forEach(stop => {
         if (stopMarkers[stop.id]) {
@@ -1526,7 +1618,12 @@
           iconAnchor: [16, 16]
         });
 
-        const tag = bus.isReal ? '<span style="color:#059669;font-weight:700;">● GPS EN VIVO</span><br>' : '';
+        const detourInfo = state.busDetourPaths[bus.id];
+        const tag = bus.isReal
+          ? (detourInfo
+              ? `<span style="color:#d97706;font-weight:700;">● DESVÍO EN VIVO → ${detourInfo.nextStopName}</span><br>`
+              : '<span style="color:#059669;font-weight:700;">● GPS EN VIVO</span><br>')
+          : '';
         const tooltipText = `${tag}<b>${bus.code}</b><br>${route.name}<br>Llega a ${toStop.town} en ~${etaMin} min<br><span style="color:#0284c7;font-size:10px;">Tocá para ver su ruta</span>`;
 
         if (busMarkers[bus.id]) {
@@ -2420,6 +2517,7 @@
           state.realLiveBuses = live;
           updateGpsStatusBadge();
           updateBusMarkers();
+          updateBusDetourRoutes();
           refreshAllViews();
           checkStopAlarm();
         }, err => console.warn('Firestore buses_live listener:', err));
