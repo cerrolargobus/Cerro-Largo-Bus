@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.4</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.5</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -1078,6 +1078,13 @@
       return list;
     }
 
+    function normalizeSearchText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -1854,7 +1861,7 @@
     function renderLinesTab() {
       renderCompanyFilterOptions();
       const container = document.getElementById('linesContainer');
-      const query = document.getElementById('lineSearchInput').value.trim().toLowerCase();
+      const query = normalizeSearchText(document.getElementById('lineSearchInput').value.trim());
       const compFilter = document.getElementById('lineCompanyFilter') ? document.getElementById('lineCompanyFilter').value : 'ALL';
       const dayFilter = document.getElementById('lineDayFilter').value;
 
@@ -1866,7 +1873,7 @@
       };
 
       const filtered = state.routes.filter(r => {
-        const matchesText = r.name.toLowerCase().includes(query) || r.company.toLowerCase().includes(query);
+        const matchesText = normalizeSearchText(r.name).includes(query) || normalizeSearchText(r.company).includes(query);
         if (!matchesText) return false;
         if (compFilter !== 'ALL' && r.company !== compFilter) return false;
         if (dayFilter === 'ALL') return true;
@@ -1957,16 +1964,17 @@
     // ==============================
     function renderStopsTab() {
       const container = document.getElementById('stopsDirectoryList');
-      const q = document.getElementById('stopSearchInput').value.trim().toLowerCase();
+      const rawQ = document.getElementById('stopSearchInput').value.trim();
+      const q = normalizeSearchText(rawQ);
 
       const enriched = STOPS.map(s => ({
         ...s,
         distKm: haversineKm(state.userLocation.lat, state.userLocation.lng, s.lat, s.lng)
       }))
       .filter(s =>
-        s.name.toLowerCase().includes(q) ||
-        s.town.toLowerCase().includes(q) ||
-        s.ref.toLowerCase().includes(q)
+        normalizeSearchText(s.name).includes(q) ||
+        normalizeSearchText(s.town).includes(q) ||
+        normalizeSearchText(s.ref).includes(q)
       )
       .sort((a, b) => a.distKm - b.distKm);
 
