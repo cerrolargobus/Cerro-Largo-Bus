@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.2</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.3</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -241,10 +241,13 @@
         </div>
 
         <div class="space-y-2 pt-1">
-          <h2 class="text-lg font-bold text-slate-900">Todas las Líneas y Recorridos — La Flotta</h2>
+          <h2 class="text-lg font-bold text-slate-900">Líneas y Recorridos — Cerro Largo</h2>
           <p class="text-xs text-slate-500">Consultá todos los horarios oficiales, verificá si hay un ómnibus en ruta y ubicalo en el mapa.</p>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="lineSearchInput" type="text" placeholder="Buscar línea o destino (ej. Lago Merín, Aceguá)..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <select id="lineCompanyFilter" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="ALL">Todas las empresas</option>
+            </select>
             <select id="lineDayFilter" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
               <option value="ALL">Todos los días</option>
               <option value="LV">Lunes a Viernes</option>
@@ -309,19 +312,83 @@
     </div>
   </div>
 
-  <!-- MODAL: Panel Empresa y Administrador (Horarios + Paradas en el mapa) -->
+  <!-- MODAL: Panel Empresa y Administrador (Horarios + Empresas + Ómnibus + Paradas) -->
   <div id="modalAdmin" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Empresa &amp; Administrador</span>
-          <h3 class="text-base font-bold text-slate-900 mt-1">Gestión de Horarios y Paradas</h3>
+          <span id="adminRoleBadge" class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Empresa &amp; Administrador</span>
+          <h3 id="adminModalHeading" class="text-base font-bold text-slate-900 mt-1">Gestión de Empresas, Ómnibus y Horarios</h3>
         </div>
         <button id="closeModalAdmin" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
 
+      <!-- Sección Admin 1: Empresas -->
+      <div id="adminCompaniesSection" class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-indigo-950">Empresas registradas</span>
+          <button id="btnToggleNewCompany" class="text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg transition">
+            + Nueva Empresa
+          </button>
+        </div>
+        <div id="newCompanyForm" class="hidden bg-white border border-indigo-200 rounded-xl p-3 space-y-2">
+          <input id="newCompanyName" type="text" placeholder="Nombre de la empresa (ej: Turismo Melo)" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+          <input id="newCompanyEmail" type="email" placeholder="Gmail de la empresa (para que edite sus horarios sola)" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[11px] text-slate-600 flex items-center gap-1.5">Color en mapa:
+              <input id="newCompanyColor" type="color" value="#7c3aed" class="w-7 h-6 rounded border border-slate-300 cursor-pointer" />
+            </label>
+            <button id="btnSaveNewCompany" class="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">Guardar Empresa</button>
+          </div>
+        </div>
+        <div id="adminCompaniesList" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Sección Admin 2: Nuevo Destino / Línea -->
+      <div id="adminNewRouteSection" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-emerald-950">Destinos y Líneas</span>
+          <button id="btnToggleNewRoute" class="text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg transition">
+            + Nuevo Destino / Línea
+          </button>
+        </div>
+        <div id="newRouteForm" class="hidden bg-white border border-emerald-200 rounded-xl p-3 space-y-2">
+          <select id="newRouteCompany" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="newRouteFrom" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+            <select id="newRouteTo" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="newRouteFirstTime" type="time" value="12:00" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+            <select id="newRouteDays" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="Todos Los Días">Todos Los Días</option>
+              <option value="Lunes a Viernes">Lunes a Viernes</option>
+              <option value="Lunes a Sábado">Lunes a Sábado</option>
+              <option value="Sábado y Domingo">Sábado y Domingo</option>
+            </select>
+          </div>
+          <button id="btnSaveNewRoute" class="w-full py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">Crear Línea / Destino</button>
+        </div>
+      </div>
+
+      <!-- Sección Admin & Empresa 3: Crear Ómnibus / Coche para Chofer -->
+      <div id="adminBusesSection" class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-amber-950">Ómnibus / Coches (para Modo Chofer)</span>
+          <button id="btnToggleNewBus" class="text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 px-2.5 py-1 rounded-lg transition">
+            + Nuevo Ómnibus
+          </button>
+        </div>
+        <div id="newBusForm" class="hidden bg-white border border-amber-200 rounded-xl p-3 space-y-2">
+          <input id="newBusCode" type="text" placeholder="Nombre o Nº de coche (ej: Coche Prueba Melo)" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+          <select id="newBusRoute" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+          <button id="btnSaveNewBus" class="w-full py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg transition">Guardar Ómnibus para Chofer</button>
+        </div>
+        <div id="adminBusCatalogList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+      </div>
+
       <!-- Sección Admin: Crear / Mover Paradas -->
-      <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2.5">
+      <div id="adminStopsSection" class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2.5">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2"><span class="text-xs font-bold text-sky-900">Administrador: Paradas en el mapa</span><span id="adminCloudBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Nube</span></div>
           <button id="btnExportStops" class="text-[11px] font-semibold text-sky-700 hover:underline">Ver / Copiar coordenadas</button>
@@ -494,8 +561,18 @@
       console.warn('Firebase init fallback (modo local):', err);
     }
 
+    const DEFAULT_COMPANIES = [
+      { id: 'la_flotta', name: 'La Flotta', ownerEmail: '', color: '#0284c7' }
+    ];
+    const DEFAULT_BUS_CATALOG = [
+      { id: 'bus_14', code: 'Coche 14 • La Flotta', company: 'La Flotta', routeId: 'melo-rb' },
+      { id: 'bus_08', code: 'Coche 08 • La Flotta', company: 'La Flotta', routeId: 'rb-lm' }
+    ];
+
     const STORAGE_KEY = 'cerrolargo_bus_routes_v1';
     const STOPS_STORAGE_KEY = 'cerrolargo_bus_stops_v5';
+    const COMPANIES_STORAGE_KEY = 'cerrolargo_bus_companies_v1';
+    const BUS_CATALOG_STORAGE_KEY = 'cerrolargo_bus_catalog_v1';
 
     function loadStops() {
       try {
@@ -558,11 +635,43 @@
       if (!skipCloud) syncDocToFirestore('routes', routesData);
     }
 
+    function loadCompanies() {
+      try {
+        const saved = localStorage.getItem(COMPANIES_STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_COMPANIES));
+    }
+
+    function saveCompanies(compData, skipCloud) {
+      try {
+        localStorage.setItem(COMPANIES_STORAGE_KEY, JSON.stringify(compData));
+      } catch (e) {}
+      if (!skipCloud) syncDocToFirestore('companies', compData);
+    }
+
+    function loadBusCatalog() {
+      try {
+        const saved = localStorage.getItem(BUS_CATALOG_STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_BUS_CATALOG));
+    }
+
+    function saveBusCatalog(catData, skipCloud) {
+      try {
+        localStorage.setItem(BUS_CATALOG_STORAGE_KEY, JSON.stringify(catData));
+      } catch (e) {}
+      if (!skipCloud) syncDocToFirestore('buses_catalog', catData);
+    }
+
     // ==============================
     // 2. ESTADO DE LA APLICACIÓN
     // ==============================
     const state = {
       routes: loadRoutes(),
+      companies: loadCompanies(),
+      busCatalog: loadBusCatalog(),
       selectedStopId: 'rio_branco',
       activeTab: 'mapa',
       gpsOnline: true,
@@ -1727,9 +1836,23 @@
 
     // 6. PESTAÑA LÍNEA
     // ==============================
+    function renderCompanyFilterOptions() {
+      const sel = document.getElementById('lineCompanyFilter');
+      if (!sel) return;
+      const prev = sel.value || 'ALL';
+      const names = new Set();
+      state.companies.forEach(c => names.add(c.name));
+      state.routes.forEach(r => { if (r.company) names.add(r.company); });
+      sel.innerHTML = '<option value="ALL">Todas las empresas</option>' +
+        Array.from(names).map(n => `<option value="${n}">${n}</option>`).join('');
+      if (Array.from(names).includes(prev)) sel.value = prev;
+    }
+
     function renderLinesTab() {
+      renderCompanyFilterOptions();
       const container = document.getElementById('linesContainer');
       const query = document.getElementById('lineSearchInput').value.trim().toLowerCase();
+      const compFilter = document.getElementById('lineCompanyFilter') ? document.getElementById('lineCompanyFilter').value : 'ALL';
       const dayFilter = document.getElementById('lineDayFilter').value;
 
       const dayMatchMap = {
@@ -1742,6 +1865,7 @@
       const filtered = state.routes.filter(r => {
         const matchesText = r.name.toLowerCase().includes(query) || r.company.toLowerCase().includes(query);
         if (!matchesText) return false;
+        if (compFilter !== 'ALL' && r.company !== compFilter) return false;
         if (dayFilter === 'ALL') return true;
         return r.times.some(t => t.days === dayMatchMap[dayFilter] || t.days === 'Todos Los Días');
       });
@@ -1919,10 +2043,100 @@
       });
     }
 
+    function getManagedCompanyForUser() {
+      const email = (state.currentUser && state.currentUser.email || '').trim().toLowerCase();
+      if (!email) return null;
+      return state.companies.find(c => (c.ownerEmail || '').trim().toLowerCase() === email) || null;
+    }
+
+    function renderCompaniesList() {
+      const list = document.getElementById('adminCompaniesList');
+      if (!list) return;
+      list.innerHTML = state.companies.map(c => `
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white border border-indigo-200 px-2.5 py-1 rounded-full text-slate-800">
+          <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color || '#0284c7'}"></span>
+          ${c.name}${c.ownerEmail ? ` <span class="text-slate-400 font-normal">(${c.ownerEmail})</span>` : ''}
+        </span>
+      `).join('');
+    }
+
+    function renderBusCatalogList() {
+      const list = document.getElementById('adminBusCatalogList');
+      if (!list) return;
+      const managedComp = getManagedCompanyForUser();
+      const visibleBuses = managedComp
+        ? state.busCatalog.filter(b => b.company === managedComp.name)
+        : state.busCatalog;
+      if (visibleBuses.length === 0) {
+        list.innerHTML = '<div class="text-[11px] text-slate-500">Todavía no hay ómnibus creados para esta empresa.</div>';
+        return;
+      }
+      list.innerHTML = visibleBuses.map((b) => {
+        const r = state.routes.find(rt => rt.id === b.routeId);
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white border border-amber-200 px-2.5 py-1.5 rounded-lg text-xs">
+            <div class="min-w-0">
+              <strong class="text-slate-900 truncate block">${b.code}</strong>
+              <span class="text-[11px] text-slate-500">${r ? r.name : b.routeId} • ${b.company}</span>
+            </div>
+            <button data-del-bus="${b.id}" class="text-[11px] text-rose-600 hover:text-rose-800 font-semibold shrink-0">Quitar</button>
+          </div>
+        `;
+      }).join('');
+      list.querySelectorAll('[data-del-bus]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-bus');
+          state.busCatalog = state.busCatalog.filter(x => x.id !== id);
+          saveBusCatalog(state.busCatalog);
+          renderBusCatalogList();
+          showToast('Ómnibus quitado del catálogo');
+        });
+      });
+    }
+
     function initAdminModal() {
+      const managedComp = getManagedCompanyForUser();
+      const isCompanyOnly = Boolean(managedComp);
+
+      document.getElementById('adminCompaniesSection').classList.toggle('hidden', isCompanyOnly);
+      document.getElementById('adminStopsSection').classList.toggle('hidden', isCompanyOnly);
+      document.getElementById('adminRoleBadge').textContent = isCompanyOnly
+        ? `Panel Independiente: ${managedComp.name}`
+        : 'Panel Empresa & Administrador';
+      document.getElementById('adminModalHeading').textContent = isCompanyOnly
+        ? `Horarios y Coches de ${managedComp.name}`
+        : 'Gestión de Empresas, Ómnibus y Horarios';
+
+      const visibleRoutes = isCompanyOnly
+        ? state.routes.filter(r => r.company === managedComp.name)
+        : state.routes;
+
       const select = document.getElementById('adminRouteSelect');
-      select.innerHTML = state.routes.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
-      select.addEventListener('change', renderAdminModalList);
+      select.innerHTML = visibleRoutes.map(r => `<option value="${r.id}">${r.name} (${r.company})</option>`).join('');
+      if (!select._boundChange) {
+        select.addEventListener('change', renderAdminModalList);
+        select._boundChange = true;
+      }
+
+      const compSelect = document.getElementById('newRouteCompany');
+      compSelect.innerHTML = (isCompanyOnly ? [managedComp] : state.companies)
+        .map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+      const fromSel = document.getElementById('newRouteFrom');
+      const toSel = document.getElementById('newRouteTo');
+      const stopOpts = STOPS.map(st => `<option value="${st.id}">${st.name}</option>`).join('');
+      fromSel.innerHTML = stopOpts;
+      toSel.innerHTML = stopOpts;
+      if (STOPS.length > 1) {
+        fromSel.value = 'rio_branco';
+        toSel.value = 'melo';
+      }
+
+      const busRouteSel = document.getElementById('newBusRoute');
+      busRouteSel.innerHTML = visibleRoutes.map(r => `<option value="${r.id}">${r.name} (${r.company})</option>`).join('');
+
+      renderCompaniesList();
+      renderBusCatalogList();
       renderAdminModalList();
     }
 
@@ -1965,6 +2179,7 @@
 
     document.getElementById('lineSearchInput').addEventListener('input', renderLinesTab);
     document.getElementById('lineDayFilter').addEventListener('change', renderLinesTab);
+    document.getElementById('lineCompanyFilter').addEventListener('change', renderLinesTab);
     document.getElementById('stopSearchInput').addEventListener('input', renderStopsTab);
     document.getElementById('btnClearStopSearch').addEventListener('click', () => {
       document.getElementById('stopSearchInput').value = '';
@@ -2152,6 +2367,27 @@
             syncDocToFirestore('waypoints', CORRIDOR_WAYPOINTS);
           }
         }, err => console.warn('Firestore waypoints listener:', err));
+
+        fbDb.collection('app_data').doc('companies').onSnapshot(doc => {
+          if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+            state.companies = doc.data().items;
+            saveCompanies(state.companies, true);
+            renderCompanyFilterOptions();
+            if (!document.getElementById('modalAdmin').classList.contains('hidden')) initAdminModal();
+          } else {
+            syncDocToFirestore('companies', state.companies);
+          }
+        }, err => console.warn('Firestore companies listener:', err));
+
+        fbDb.collection('app_data').doc('buses_catalog').onSnapshot(doc => {
+          if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+            state.busCatalog = doc.data().items;
+            saveBusCatalog(state.busCatalog, true);
+            if (!document.getElementById('modalAdmin').classList.contains('hidden')) renderBusCatalogList();
+          } else {
+            syncDocToFirestore('buses_catalog', state.busCatalog);
+          }
+        }, err => console.warn('Firestore buses_catalog listener:', err));
 
         fbDb.collection('buses_live').onSnapshot(snap => {
           const now = Date.now();
@@ -2361,6 +2597,92 @@
         showToast('Coordenadas mostradas en el recuadro');
       }
     });
+    document.getElementById('btnToggleNewCompany').addEventListener('click', () => {
+      document.getElementById('newCompanyForm').classList.toggle('hidden');
+    });
+    document.getElementById('btnSaveNewCompany').addEventListener('click', () => {
+      const name = document.getElementById('newCompanyName').value.trim();
+      const ownerEmail = document.getElementById('newCompanyEmail').value.trim().toLowerCase();
+      const color = document.getElementById('newCompanyColor').value || '#7c3aed';
+      if (!name) {
+        showToast('Ingresá el nombre de la empresa');
+        return;
+      }
+      if (state.companies.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Esa empresa ya existe');
+        return;
+      }
+      state.companies.push({ id: 'comp_' + Date.now(), name, ownerEmail, color });
+      saveCompanies(state.companies);
+      document.getElementById('newCompanyName').value = '';
+      document.getElementById('newCompanyEmail').value = '';
+      document.getElementById('newCompanyForm').classList.add('hidden');
+      initAdminModal();
+      renderCompanyFilterOptions();
+      showToast(`Empresa "${name}" creada en Firebase`);
+    });
+
+    document.getElementById('btnToggleNewRoute').addEventListener('click', () => {
+      document.getElementById('newRouteForm').classList.toggle('hidden');
+    });
+    document.getElementById('btnSaveNewRoute').addEventListener('click', async () => {
+      const company = document.getElementById('newRouteCompany').value;
+      const from = document.getElementById('newRouteFrom').value;
+      const to = document.getElementById('newRouteTo').value;
+      const timeVal = document.getElementById('newRouteFirstTime').value || '12:00';
+      const daysVal = document.getElementById('newRouteDays').value || 'Todos Los Días';
+      if (!from || !to || from === to) {
+        showToast('Elegí un origen y un destino distintos');
+        return;
+      }
+      const fromS = getStopById(from);
+      const toS = getStopById(to);
+      const compObj = state.companies.find(c => c.name === company);
+      const newRoute = {
+        id: 'rt_' + Date.now(),
+        company,
+        from,
+        to,
+        name: `${fromS ? fromS.town : from} - ${toS ? toS.town : to}`,
+        color: (compObj && compObj.color) ? compObj.color : '#7c3aed',
+        times: [{ time: timeVal, days: daysVal }]
+      };
+      state.routes.push(newRoute);
+      saveRoutes(state.routes);
+      document.getElementById('newRouteForm').classList.add('hidden');
+      initAdminModal();
+      document.getElementById('adminRouteSelect').value = newRoute.id;
+      renderAdminModalList();
+      refreshAllViews();
+      showToast(`Línea "${newRoute.name}" (${company}) creada`);
+      loadAllRealRoads();
+    });
+
+    document.getElementById('btnToggleNewBus').addEventListener('click', () => {
+      document.getElementById('newBusForm').classList.toggle('hidden');
+    });
+    document.getElementById('btnSaveNewBus').addEventListener('click', () => {
+      const code = document.getElementById('newBusCode').value.trim();
+      const routeId = document.getElementById('newBusRoute').value;
+      if (!code || !routeId) {
+        showToast('Ingresá el nombre/número del ómnibus y su línea');
+        return;
+      }
+      const rt = state.routes.find(r => r.id === routeId);
+      const company = rt ? rt.company : 'La Flotta';
+      state.busCatalog.push({
+        id: 'bus_' + Date.now(),
+        code,
+        company,
+        routeId
+      });
+      saveBusCatalog(state.busCatalog);
+      document.getElementById('newBusCode').value = '';
+      document.getElementById('newBusForm').classList.add('hidden');
+      renderBusCatalogList();
+      showToast(`Ómnibus "${code}" listo en Modo Chofer`);
+    });
+
     document.getElementById('btnAdminAddTime').addEventListener('click', () => {
       const routeId = document.getElementById('adminRouteSelect').value;
       const timeVal = document.getElementById('adminTimeInput').value;
