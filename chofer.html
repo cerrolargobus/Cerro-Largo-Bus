@@ -43,7 +43,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-base text-white truncate">Modo Chofer</h1>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.3</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.5</span>
           </div>
           <p class="text-xs text-slate-400 truncate">CerroLargo Bus • Emisor GPS</p>
         </div>
@@ -55,7 +55,7 @@
     </header>
 
     <!-- Main Body -->
-    <main class="p-5 space-y-5">
+    <main class="p-5 space-y-4">
 
       <!-- Auth Status Card -->
       <section id="driverAccountCard" class="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
@@ -70,7 +70,37 @@
         <span id="cloudBadge" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0">Conectando...</span>
       </section>
 
-      <!-- Trip Configuration -->
+      <!-- Emergent Passenger Stop Request Notification -->
+      <section id="stopRequestAlertBanner" class="hidden rounded-2xl border-2 border-rose-400 bg-rose-600/95 p-4 shadow-xl space-y-2 animate-pulse">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-100">🛑 Solicitud de pasajero en tiempo real</p>
+            <p id="stopRequestAlertTitle" class="text-base font-black text-white leading-tight mt-0.5">Siguiente parada solicitada</p>
+            <p id="stopRequestAlertSub" class="text-xs text-rose-100 mt-1">Se oculta automáticamente al pasar la parada y retomar la marcha.</p>
+          </div>
+          <button id="btnDismissStopRequest" class="px-2.5 py-1.5 rounded-xl bg-white text-rose-700 text-[11px] font-extrabold shrink-0 hover:bg-rose-50 transition">
+            Ya pasó
+          </button>
+        </div>
+      </section>
+
+      <!-- Departure Reminder / Overdue Alert Banner -->
+      <section id="departureReminderBanner" class="hidden rounded-2xl border border-amber-400/60 bg-amber-500/15 p-3.5 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p id="departureReminderTitle" class="text-xs font-extrabold text-amber-200">Salida programada próxima</p>
+            <p id="departureReminderSub" class="text-[11px] text-amber-100/90 mt-0.5"></p>
+          </div>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping mt-1 shrink-0"></span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnReminderStart" class="py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">Iniciar</button>
+          <button id="btnReminderDelay" class="py-1.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold transition">Retrasado</button>
+          <button id="btnReminderCancel" class="py-1.5 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition">Cancelado</button>
+        </div>
+      </section>
+
+      <!-- Trip Configuration (Solo selección — la agencia crea coches y horarios) -->
       <section class="space-y-3.5">
         <div>
           <label for="companySelect" class="block text-xs font-semibold text-sky-300 mb-1.5">1. Elegí la empresa</label>
@@ -79,23 +109,54 @@
         </div>
 
         <div>
-          <label for="routeSelect" class="block text-xs font-semibold text-amber-300 mb-1.5">2. Horario / recorrido disponible de esa empresa</label>
+          <label for="routeSelect" class="block text-xs font-semibold text-amber-300 mb-1.5">2. Horario / recorrido asignado</label>
           <select id="routeSelect" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-amber-500/40 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
           </select>
         </div>
 
         <div>
-          <label for="busCodeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">3. Nombre / Nº de coche que verán los pasajeros</label>
+          <label for="busCodeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">3. Coche asignado (creado por la empresa)</label>
+          <select id="busCodeSelect" class="hidden w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-sky-500 mb-2"></select>
           <input id="busCodeInput" type="text" placeholder="Ej: Coche 14 • La Flotta" class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <p class="text-[10px] text-slate-500 mt-1">Los nuevos coches y horarios se crean desde el <strong>Portal de Empresa</strong>.</p>
+          <div class="mt-2.5 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div id="deviceLockTitle" class="text-[11px] font-bold text-slate-200 truncate">📱 Celular sin coche fijo</div>
+              <div id="deviceLockSub" class="text-[10px] text-slate-400">Fijalo para que la alarma de retraso suene solo en este ómnibus.</div>
+            </div>
+            <button id="btnLockDeviceToBus" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold shrink-0 transition">
+              Fijar a este coche
+            </button>
+          </div>
         </div>
       </section>
 
-      <!-- Big Action Button -->
-      <section class="pt-1 space-y-3">
+      <!-- Big Primary Action + Delay/Cancel/Interrupt Controls -->
+      <section class="pt-1 space-y-2.5">
         <button id="btnToggleTrip" class="w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]">
           <span id="tripBtnDot" class="w-3 h-3 rounded-full bg-white"></span>
           <span id="tripBtnLabel">INICIAR VIAJE EN VIVO</span>
         </button>
+
+        <!-- Pre-trip / active secondary actions -->
+        <div id="preTripActions" class="grid grid-cols-2 gap-2">
+          <button id="btnOpenDelayModal" class="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold transition">
+            Retrasar viaje
+          </button>
+          <button id="btnOpenCancelModal" class="py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold transition">
+            Cancelar viaje
+          </button>
+        </div>
+
+        <!-- Active trip interruption controls -->
+        <div id="inTripActions" class="hidden space-y-2">
+          <button id="btnOpenInterruptModal" class="w-full py-2.5 px-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold transition shadow-md">
+            Interrumpir viaje (Rotura / Accidente)
+          </button>
+          <button id="btnResumeTrip" class="hidden w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shadow-md">
+            Reanudar viaje en vivo
+          </button>
+        </div>
 
         <!-- Optional indoor test toggle -->
         <label class="flex items-center justify-between gap-3 bg-slate-800/50 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
@@ -135,6 +196,17 @@
 
         <p id="statCoords" class="text-[11px] font-mono text-slate-400 text-center pt-1">Coordenadas: esperando inicio...</p>
         <p id="statAutoStop" class="hidden text-[11px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-center"></p>
+        <p id="statIncidentBanner" class="hidden text-[11px] font-semibold text-orange-200 bg-orange-500/20 border border-orange-400/40 rounded-lg px-2.5 py-1.5 text-center"></p>
+      </section>
+
+      <!-- Driver Feedback Buttons: Sugerencias & Reportar error -->
+      <section class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btnDriverSuggest" class="py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 text-xs font-semibold transition">
+          Sugerencias
+        </button>
+        <button id="btnDriverError" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs font-semibold transition">
+          Reportar error
+        </button>
       </section>
 
       <div class="text-center text-[11px] text-slate-400 leading-relaxed">
@@ -143,11 +215,121 @@
     </main>
   </div>
 
+  <!-- MODAL: Retrasar Viaje -->
+  <div id="modalDelay" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-3.5 text-white">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-amber-300">Marcar viaje retrasado</h3>
+        <button data-close-modal="modalDelay" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Demora estimada (minutos)</label>
+        <select id="delayMinutesSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm">
+          <option value="10">10 minutos</option>
+          <option value="15" selected>15 minutos</option>
+          <option value="20">20 minutos</option>
+          <option value="30">30 minutos</option>
+          <option value="45">45 minutos</option>
+          <option value="60">60 minutos</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Motivo breve (opcional)</label>
+        <textarea id="delayDetailInput" rows="2" placeholder="Ej: Tránsito pesado / espera en terminal" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs resize-none"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modalDelay" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-semibold">Cancelar</button>
+        <button id="btnConfirmDelay" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Confirmar retraso</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Cancelar Viaje -->
+  <div id="modalCancel" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-3.5 text-white">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-rose-300">Cancelar viaje</h3>
+        <button data-close-modal="modalCancel" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400">Quedará registrado en el reporte de la empresa y visible para los pasajeros en tiempo real.</p>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Motivo</label>
+        <select id="cancelReasonSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm">
+          <option value="cancelacion_viaje">Cancelación del viaje</option>
+          <option value="rotura_vehiculo">Rotura del vehículo (registro empresa)</option>
+          <option value="otro">Otro motivo</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Detalle (opcional)</label>
+        <textarea id="cancelDetailInput" rows="2" placeholder="Ej: Falla mecánica antes de salir de terminal" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs resize-none"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modalCancel" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-semibold">Volver</button>
+        <button id="btnConfirmCancel" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Confirmar cancelación</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Interrumpir Viaje en Curso (Rotura / Accidente) -->
+  <div id="modalInterrupt" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-orange-500/60 rounded-2xl max-w-sm w-full p-5 space-y-3.5 text-white">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-orange-300">Interrumpir viaje en ruta</h3>
+        <button data-close-modal="modalInterrupt" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400">Los pasajeros verán el motivo y el tiempo estimado de reanudación en tiempo real. Queda registrado para la empresa.</p>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Motivo de interrupción</label>
+        <select id="interruptReasonSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm">
+          <option value="rotura_vehiculo">Rotura del vehículo</option>
+          <option value="accidente">Accidente</option>
+          <option value="corte_ruta">Corte / emergencia en ruta</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Tiempo estimado de reanudación</label>
+        <select id="interruptResumeSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm">
+          <option value="15">15 minutos</option>
+          <option value="30" selected>30 minutos</option>
+          <option value="45">45 minutos</option>
+          <option value="60">60 minutos (1 hora)</option>
+          <option value="90">90 minutos</option>
+          <option value="120">2 horas o más</option>
+          <option value="0">Sin tiempo estimado aún</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Detalle para pasajeros y empresa</label>
+        <textarea id="interruptDetailInput" rows="2" placeholder="Ej: Pinchazo en Ruta 8 km 410, esperando auxilio" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs resize-none"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modalInterrupt" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-semibold">Volver</button>
+        <button id="btnConfirmInterrupt" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold">Publicar interrupción</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Sugerencias / Reporte de Error (Chofer) -->
+  <div id="modalDriverFeedback" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-3.5 text-white">
+      <div class="flex items-center justify-between">
+        <h3 id="driverFeedbackTitle" class="text-base font-bold text-sky-300">Enviar sugerencia</h3>
+        <button data-close-modal="modalDriverFeedback" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <p id="driverFeedbackDesc" class="text-xs text-slate-400">Contanos cómo mejorar la app para facilitar tu trabajo diario.</p>
+      <textarea id="driverFeedbackText" rows="4" placeholder="Escribí acá..." class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white resize-none focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modalDriverFeedback" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-semibold">Cancelar</button>
+        <button id="btnSendDriverFeedback" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold">Enviar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-white text-slate-900 text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-slate-200 max-w-[90vw] text-center"></div>
 
   <script>
-    // 1. Firebase Config (mismo proyecto que CerroLargo Bus)
     const firebaseConfig = {
       apiKey: "AIzaSyDjLZV7lv0aYGNtyskBdcFe0KGVRkWH5ps",
       authDomain: "cerro-largo-bus.firebaseapp.com",
@@ -161,7 +343,7 @@
     let fbDb = null;
     try {
       if (typeof firebase !== 'undefined') {
-        const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
         fbAuth = firebase.auth();
         fbDb = firebase.firestore();
       }
@@ -198,9 +380,19 @@
     const driverState = {
       user: null,
       routes: DEFAULT_ROUTES,
-      companies: [{ id: 'la_flotta', name: 'La Flotta' }],
+      companies: [
+        { id: 'la_flotta', name: 'La Flotta', ownerEmail: '' },
+        { id: 'empresa_prueba', name: 'Empresa de Prueba', ownerEmail: '' }
+      ],
       busCatalog: [],
       isTransmitting: false,
+      tripStatus: 'en_espera',
+      incidentReason: '',
+      incidentDetail: '',
+      estimatedResumeMin: 0,
+      delayMinutes: 0,
+      currentTripId: null,
+      tripStartedMs: 0,
       watchId: null,
       simTimer: null,
       simProgress: 0.15,
@@ -210,8 +402,33 @@
       docId: null,
       stopsMap: { ...STOP_COORDS },
       arrivedAnchor: null,
-      autoStopTimer: null
+      autoStopTimer: null,
+      lastNotifiedSlot: '',
+      feedbackType: 'sugerencia'
     };
+
+    function getTodayDateStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function parseHHMMToTodayMs(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return null;
+      const [hh, mm] = hhmm.split(':').map(n => parseInt(n, 10));
+      if (isNaN(hh) || isNaN(mm)) return null;
+      const d = new Date();
+      d.setHours(hh, mm, 0, 0);
+      return d.getTime();
+    }
+
+    function getSelectedRouteOptionMeta() {
+      const sel = document.getElementById('routeSelect');
+      const opt = sel.options[sel.selectedIndex];
+      const routeId = sel.value || '';
+      const scheduledTime = opt ? (opt.getAttribute('data-time') || '') : '';
+      const route = driverState.routes.find(r => r.id === routeId) || null;
+      return { routeId, routeName: route ? route.name : routeId, scheduledTime, route };
+    }
 
     function haversineKm(lat1, lng1, lat2, lng2) {
       const R = 6371;
@@ -227,18 +444,41 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window._tTimer);
-      window._tTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      window._tTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function playChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } catch (e) {}
     }
 
     function syncBusCodeForSelection() {
       const company = document.getElementById('companySelect').value;
       const routeId = document.getElementById('routeSelect').value;
-      const catalogMatch = driverState.busCatalog.find(b => b.routeId === routeId && b.company === company)
-        || driverState.busCatalog.find(b => b.company === company);
+      const busSel = document.getElementById('busCodeSelect');
       const codeInput = document.getElementById('busCodeInput');
-      if (catalogMatch) {
-        codeInput.value = catalogMatch.code;
+
+      const compBuses = driverState.busCatalog.filter(b => b.company === company);
+      if (compBuses.length > 0) {
+        busSel.innerHTML = compBuses.map(b => `<option value="${b.code}">${b.code}</option>`).join('');
+        const match = compBuses.find(b => b.routeId === routeId) || compBuses[0];
+        busSel.value = match.code;
+        busSel.classList.remove('hidden');
+        codeInput.value = match.code;
       } else {
+        busSel.classList.add('hidden');
         codeInput.value = `${company} • En vivo`;
       }
       try { localStorage.setItem('clb_driver_code', codeInput.value); } catch (e) {}
@@ -290,12 +530,14 @@
           timesArr.forEach(t => {
             const opt = document.createElement('option');
             opt.value = r.id;
-            opt.textContent = `${r.name} • ${t.time} hs (${t.days})`;
+            opt.setAttribute('data-time', t.time || '');
+            opt.textContent = `${r.name} • ${t.time} hs (${t.days})${r.routeType === 'urbano' ? ' [Urbano]' : ''}`;
             sel.appendChild(opt);
           });
         } else {
           const opt = document.createElement('option');
           opt.value = r.id;
+          opt.setAttribute('data-time', '');
           opt.textContent = `${r.name} (Sin horario fijo)`;
           sel.appendChild(opt);
         }
@@ -310,7 +552,67 @@
         } catch (e) {}
       }
       syncBusCodeForSelection();
+      checkDepartureReminder();
     }
+
+    // Scheduled departure reminder (alerts driver if due soon or overdue without starting)
+    function checkDepartureReminder() {
+      const banner = document.getElementById('departureReminderBanner');
+      const titleEl = document.getElementById('departureReminderTitle');
+      const subEl = document.getElementById('departureReminderSub');
+      if (!banner) return;
+
+      if (driverState.isTransmitting) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const lockedBus = getLockedDeviceBus();
+      const currentCode = (document.getElementById('busCodeInput').value || '').trim();
+      if (lockedBus && lockedBus.code && currentCode && lockedBus.code.toLowerCase() !== currentCode.toLowerCase()) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const { routeName, scheduledTime } = getSelectedRouteOptionMeta();
+      const activeRouteId = document.getElementById('routeSelect').value;
+      if (lockedBus && lockedBus.routeId && activeRouteId && lockedBus.routeId !== activeRouteId) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const targetMs = parseHHMMToTodayMs(scheduledTime);
+      if (!targetMs) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const diffMin = Math.round((targetMs - Date.now()) / 60000);
+      if (diffMin <= 15 && diffMin >= -120) {
+        banner.classList.remove('hidden');
+        if (diffMin > 0) {
+          titleEl.textContent = `Salida próxima: ${scheduledTime} hs (en ${diffMin} min)`;
+          subEl.textContent = `${routeName}. Iniciá el viaje al salir o marcá retrasado/cancelado si hay un inconveniente.`;
+        } else if (diffMin === 0) {
+          titleEl.textContent = `¡Hora de salida! (${scheduledTime} hs)`;
+          subEl.textContent = `${routeName}. ¿Ya saliste? Iniciá el viaje o avisá si está retrasado o cancelado.`;
+        } else {
+          titleEl.textContent = `Salida demorada: debía salir ${scheduledTime} hs (+${Math.abs(diffMin)} min)`;
+          subEl.textContent = `${routeName} todavía no inició. Elegí si está retrasado, cancelado o iniciá ahora.`;
+        }
+        const slotKey = `${getTodayDateStr()}_${scheduledTime}_${diffMin <= 0 ? 'due' : 'soon'}`;
+        if (driverState.lastNotifiedSlot !== slotKey && diffMin <= 10) {
+          driverState.lastNotifiedSlot = slotKey;
+          playChime();
+          try {
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification('CerroLargo Bus — Recordatorio de salida', {
+                body: `${routeName} programado a las ${scheduledTime} hs.`
+              });
+            }
+          } catch (e) {}
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+    setInterval(checkDepartureReminder, 30000);
 
     document.getElementById('companySelect').addEventListener('change', (e) => {
       try { localStorage.setItem('clb_driver_company', e.target.value); } catch (err) {}
@@ -319,6 +621,11 @@
     document.getElementById('routeSelect').addEventListener('change', (e) => {
       try { localStorage.setItem('clb_driver_route', e.target.value); } catch (err) {}
       syncBusCodeForSelection();
+      checkDepartureReminder();
+    });
+    document.getElementById('busCodeSelect').addEventListener('change', (e) => {
+      document.getElementById('busCodeInput').value = e.target.value;
+      try { localStorage.setItem('clb_driver_code', e.target.value); } catch (err) {}
     });
     document.getElementById('busCodeInput').addEventListener('input', (e) => {
       try { localStorage.setItem('clb_driver_code', e.target.value); } catch (err) {}
@@ -424,6 +731,11 @@
         showToast('Sesión cerrada');
         return;
       }
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch (e) {}
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       try {
@@ -437,6 +749,51 @@
         }
       }
     });
+
+    async function writeTripEvent(status, extra = {}) {
+      const company = document.getElementById('companySelect').value || 'La Flotta';
+      const compObj = driverState.companies.find(c => c.name === company);
+      const { routeId, routeName, scheduledTime } = getSelectedRouteOptionMeta();
+      const busCode = document.getElementById('busCodeInput').value.trim() || `${company} • En vivo`;
+      const now = Date.now();
+      if (!driverState.currentTripId) {
+        driverState.currentTripId = `trip_${now}_${Math.floor(Math.random() * 999)}`;
+      }
+      const scheduledMs = parseHHMMToTodayMs(scheduledTime);
+      const delayMin = extra.delayMinutes != null
+        ? extra.delayMinutes
+        : (scheduledMs ? Math.max(0, Math.round((now - scheduledMs) / 60000)) : 0);
+
+      const payload = {
+        tripId: driverState.currentTripId,
+        company,
+        companyId: compObj ? compObj.id : '',
+        routeId,
+        routeName,
+        busCode,
+        scheduledTime,
+        scheduledDate: getTodayDateStr(),
+        driverEmail: driverState.user ? driverState.user.email : '',
+        driverName: driverState.user ? (driverState.user.displayName || '') : '',
+        status,
+        delayMinutes: delayMin,
+        punctualityStart: status === 'cancelado' ? 'no_salio' : (delayMin > 5 ? 'retrasado' : 'en_hora'),
+        source: 'chofer',
+        updatedMs: now,
+        ...extra
+      };
+      if (fbDb) {
+        try {
+          await fbDb.collection('trip_events').doc(driverState.currentTripId).set({
+            ...payload,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Error registrando evento de viaje:', err);
+        }
+      }
+      return payload;
+    }
 
     async function requestWakeLock() {
       try {
@@ -461,7 +818,7 @@
     function updateAutoStopBanner() {
       const el = document.getElementById('statAutoStop');
       if (!el) return;
-      if (!driverState.isTransmitting || !driverState.arrivedAnchor) {
+      if (!driverState.isTransmitting || !driverState.arrivedAnchor || driverState.tripStatus === 'interrumpido') {
         el.classList.add('hidden');
         return;
       }
@@ -505,31 +862,40 @@
       document.getElementById('statAcc').textContent = accuracyM ? `±${Math.round(accuracyM)} m` : 'Simulado';
       document.getElementById('statCoords').textContent = `Coordenadas: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       checkFinalDestinationAutoStop(lat, lng, speedKmh);
+      if (typeof checkStopRequestsProximity === 'function') {
+        checkStopRequestsProximity(lat, lng, speedKmh || 0);
+      }
 
       if (!forceWrite && now - driverState.lastWriteMs < 5500) return;
       driverState.lastWriteMs = now;
 
       if (!fbDb || !driverState.docId) return;
-      const routeId = document.getElementById('routeSelect').value;
+      const { routeId, routeName, scheduledTime } = getSelectedRouteOptionMeta();
+      const company = document.getElementById('companySelect').value || 'La Flotta';
       const code = document.getElementById('busCodeInput').value.trim() || 'Coche en vivo';
 
       fbDb.collection('buses_live').doc(driverState.docId).set({
         routeId,
+        routeName,
+        company,
+        scheduledTime,
         code,
         lat,
         lng,
-        speedKmh: Math.max(25, Math.round(speedKmh) || 60),
+        speedKmh: driverState.tripStatus === 'interrumpido' ? 0 : Math.max(25, Math.round(speedKmh) || 60),
         active: true,
+        tripStatus: driverState.tripStatus,
+        incidentReason: driverState.incidentReason || '',
+        incidentDetail: driverState.incidentDetail || '',
+        estimatedResumeMin: driverState.estimatedResumeMin || 0,
+        delayMinutes: driverState.delayMinutes || 0,
         driverEmail: driverState.user ? driverState.user.email : '',
         updatedMs: now,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }).then(() => {
         driverState.sentCount += 1;
         const d = new Date();
-        const hh = String(d.getHours()).padStart(2, '0');
-        const mm = String(d.getMinutes()).padStart(2, '0');
-        const ss = String(d.getSeconds()).padStart(2, '0');
-        document.getElementById('statLastSync').textContent = `${hh}:${mm}:${ss}`;
+        document.getElementById('statLastSync').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
         document.getElementById('statCount').textContent = String(driverState.sentCount);
       }).catch(err => {
         console.warn('Error escribiendo GPS:', err);
@@ -544,22 +910,45 @@
       const routeSel = document.getElementById('routeSelect');
       const codeInp = document.getElementById('busCodeInput');
       const simChk = document.getElementById('chkSimMove');
+      const inTrip = document.getElementById('inTripActions');
+      const preTrip = document.getElementById('preTripActions');
+      const btnResume = document.getElementById('btnResumeTrip');
+      const btnInterrupt = document.getElementById('btnOpenInterruptModal');
+      const incBanner = document.getElementById('statIncidentBanner');
 
       routeSel.disabled = active;
       codeInp.disabled = active;
       simChk.disabled = active;
+      inTrip.classList.toggle('hidden', !active);
+      preTrip.classList.toggle('hidden', active);
 
       if (active) {
-        btn.className = 'live-ring w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-rose-600 hover:bg-rose-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]';
-        lbl.textContent = 'TERMINAR VIAJE';
-        pill.textContent = '● TRANSMITIENDO EN VIVO';
-        pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        if (driverState.tripStatus === 'interrumpido') {
+          btn.className = 'w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-rose-700 hover:bg-rose-600 text-white shadow-lg transition flex items-center justify-center gap-2.5';
+          lbl.textContent = 'TERMINAR VIAJE';
+          pill.textContent = '● INTERRUMPIDO';
+          pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/40';
+          btnResume.classList.remove('hidden');
+          btnInterrupt.classList.add('hidden');
+          incBanner.textContent = `Interrumpido: ${driverState.incidentDetail || driverState.incidentReason}${driverState.estimatedResumeMin ? ` (reanuda aprox. en ${driverState.estimatedResumeMin} min)` : ''}`;
+          incBanner.classList.remove('hidden');
+        } else {
+          btn.className = 'live-ring w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-rose-600 hover:bg-rose-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]';
+          lbl.textContent = 'TERMINAR VIAJE';
+          pill.textContent = driverState.tripStatus === 'retrasado' ? '● EN VIVO (RETRASADO)' : '● TRANSMITIENDO EN VIVO';
+          pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          btnResume.classList.add('hidden');
+          btnInterrupt.classList.remove('hidden');
+          incBanner.classList.add('hidden');
+        }
       } else {
         btn.className = 'w-full py-4 px-5 rounded-2xl font-extrabold text-base tracking-wide bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]';
         lbl.textContent = 'INICIAR VIAJE EN VIVO';
         pill.textContent = 'En espera';
         pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-300';
+        incBanner.classList.add('hidden');
       }
+      checkDepartureReminder();
     }
 
     async function startTrip() {
@@ -568,6 +957,9 @@
         return;
       }
       driverState.isTransmitting = true;
+      driverState.tripStatus = driverState.delayMinutes > 0 ? 'retrasado' : 'en_curso';
+      driverState.tripStartedMs = Date.now();
+      driverState.currentTripId = `trip_${driverState.tripStartedMs}_${Math.floor(Math.random() * 999)}`;
       driverState.sentCount = 0;
       driverState.lastWriteMs = 0;
       driverState.arrivedAnchor = null;
@@ -577,6 +969,8 @@
       updateTripUI(true);
       await requestWakeLock();
 
+      await writeTripEvent(driverState.tripStatus, { startedMs: driverState.tripStartedMs });
+
       const simMode = document.getElementById('chkSimMove').checked;
       if (simMode) {
         driverState.simProgress = 0.15;
@@ -584,6 +978,7 @@
         const p1 = (route && STOP_COORDS[route.from]) ? STOP_COORDS[route.from] : [-32.58107, -53.377029];
         const p2 = (route && STOP_COORDS[route.to]) ? STOP_COORDS[route.to] : [-32.3681, -54.1697];
         const emitSim = () => {
+          if (driverState.tripStatus === 'interrumpido') return;
           driverState.simProgress += 0.025;
           if (driverState.simProgress >= 0.98) driverState.simProgress = 0.10;
           const lat = p1[0] + (p2[0] - p1[0]) * driverState.simProgress;
@@ -617,7 +1012,13 @@
     }
 
     async function stopTrip(customMsg) {
+      const wasActive = driverState.isTransmitting;
       driverState.isTransmitting = false;
+      driverState.tripStatus = 'en_espera';
+      driverState.incidentReason = '';
+      driverState.incidentDetail = '';
+      driverState.estimatedResumeMin = 0;
+      driverState.delayMinutes = 0;
       driverState.arrivedAnchor = null;
       if (driverState.autoStopTimer) {
         clearInterval(driverState.autoStopTimer);
@@ -635,10 +1036,19 @@
       releaseWakeLock();
       updateTripUI(false);
 
+      if (wasActive && driverState.currentTripId) {
+        await writeTripEvent('finalizado', {
+          endedMs: Date.now(),
+          punctualityEnd: 'en_hora'
+        });
+      }
+      driverState.currentTripId = null;
+
       if (fbDb && driverState.docId) {
         try {
           await fbDb.collection('buses_live').doc(driverState.docId).set({
             active: false,
+            tripStatus: 'finalizado',
             updatedMs: Date.now(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
@@ -647,12 +1057,179 @@
       showToast(typeof customMsg === 'string' ? customMsg : 'Viaje finalizado');
     }
 
+    // Modal helpers
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.getAttribute('data-close-modal')).classList.add('hidden');
+      });
+    });
+
     document.getElementById('btnToggleTrip').addEventListener('click', () => {
-      if (driverState.isTransmitting) {
-        stopTrip();
-      } else {
-        startTrip();
+      if (driverState.isTransmitting) stopTrip();
+      else startTrip();
+    });
+    document.getElementById('btnReminderStart').addEventListener('click', () => startTrip());
+    document.getElementById('btnReminderDelay').addEventListener('click', () => document.getElementById('modalDelay').classList.remove('hidden'));
+    document.getElementById('btnReminderCancel').addEventListener('click', () => document.getElementById('modalCancel').classList.remove('hidden'));
+    document.getElementById('btnOpenDelayModal').addEventListener('click', () => document.getElementById('modalDelay').classList.remove('hidden'));
+    document.getElementById('btnOpenCancelModal').addEventListener('click', () => document.getElementById('modalCancel').classList.remove('hidden'));
+    document.getElementById('btnOpenInterruptModal').addEventListener('click', () => document.getElementById('modalInterrupt').classList.remove('hidden'));
+
+    document.getElementById('btnConfirmDelay').addEventListener('click', async () => {
+      const mins = parseInt(document.getElementById('delayMinutesSelect').value, 10) || 15;
+      const detail = document.getElementById('delayDetailInput').value.trim();
+      driverState.delayMinutes = mins;
+      driverState.tripStatus = 'retrasado';
+      driverState.incidentReason = 'transito';
+      driverState.incidentDetail = detail || `Retraso estimado de ${mins} min`;
+      await writeTripEvent('retrasado', {
+        delayMinutes: mins,
+        reason: 'transito',
+        reasonDetail: driverState.incidentDetail,
+        punctualityStart: 'retrasado'
+      });
+      if (fbDb && driverState.docId) {
+        try {
+          const { routeId, routeName, scheduledTime } = getSelectedRouteOptionMeta();
+          await fbDb.collection('buses_live').doc(driverState.docId).set({
+            routeId, routeName, scheduledTime,
+            code: document.getElementById('busCodeInput').value.trim() || 'Coche en vivo',
+            tripStatus: 'retrasado',
+            delayMinutes: mins,
+            incidentReason: 'transito',
+            incidentDetail: driverState.incidentDetail,
+            updatedMs: Date.now()
+          }, { merge: true });
+        } catch (e) {}
       }
+      document.getElementById('modalDelay').classList.add('hidden');
+      showToast(`Retraso de ${mins} min informado a empresa y pasajeros`);
+    });
+
+    document.getElementById('btnConfirmCancel').addEventListener('click', async () => {
+      const reason = document.getElementById('cancelReasonSelect').value;
+      const detail = document.getElementById('cancelDetailInput').value.trim();
+      await writeTripEvent('cancelado', {
+        reason,
+        reasonDetail: detail || (reason === 'rotura_vehiculo' ? 'Rotura del vehículo' : 'Cancelación del viaje'),
+        punctualityStart: 'no_salio',
+        punctualityEnd: 'no_llego'
+      });
+      if (fbDb && driverState.docId) {
+        try {
+          await fbDb.collection('buses_live').doc(driverState.docId).set({
+            active: false,
+            tripStatus: 'cancelado',
+            incidentReason: reason,
+            incidentDetail: detail,
+            updatedMs: Date.now()
+          }, { merge: true });
+        } catch (e) {}
+      }
+      document.getElementById('modalCancel').classList.add('hidden');
+      driverState.currentTripId = null;
+      showToast('Viaje cancelado y registrado para la empresa');
+    });
+
+    document.getElementById('btnConfirmInterrupt').addEventListener('click', async () => {
+      const reason = document.getElementById('interruptReasonSelect').value;
+      const resumeMin = parseInt(document.getElementById('interruptResumeSelect').value, 10) || 0;
+      const detail = document.getElementById('interruptDetailInput').value.trim();
+      driverState.tripStatus = 'interrumpido';
+      driverState.incidentReason = reason;
+      driverState.estimatedResumeMin = resumeMin;
+      driverState.incidentDetail = detail || (reason === 'accidente' ? 'Accidente en ruta' : 'Rotura del vehículo');
+
+      await writeTripEvent('interrumpido', {
+        reason,
+        reasonDetail: driverState.incidentDetail,
+        estimatedResumeMin: resumeMin,
+        estimatedResumeAtMs: resumeMin > 0 ? Date.now() + resumeMin * 60000 : null
+      });
+      if (fbDb && driverState.docId) {
+        try {
+          await fbDb.collection('buses_live').doc(driverState.docId).set({
+            active: true,
+            tripStatus: 'interrumpido',
+            incidentReason: reason,
+            incidentDetail: driverState.incidentDetail,
+            estimatedResumeMin: resumeMin,
+            updatedMs: Date.now()
+          }, { merge: true });
+        } catch (e) {}
+      }
+      document.getElementById('modalInterrupt').classList.add('hidden');
+      updateTripUI(true);
+      showToast('Interrupción publicada en tiempo real para pasajeros y empresa');
+    });
+
+    document.getElementById('btnResumeTrip').addEventListener('click', async () => {
+      driverState.tripStatus = 'en_curso';
+      driverState.incidentReason = '';
+      driverState.incidentDetail = '';
+      driverState.estimatedResumeMin = 0;
+      await writeTripEvent('en_curso', { reason: '', reasonDetail: '', estimatedResumeMin: 0 });
+      if (fbDb && driverState.docId) {
+        try {
+          await fbDb.collection('buses_live').doc(driverState.docId).set({
+            active: true,
+            tripStatus: 'en_curso',
+            incidentReason: '',
+            incidentDetail: '',
+            estimatedResumeMin: 0,
+            updatedMs: Date.now()
+          }, { merge: true });
+        } catch (e) {}
+      }
+      updateTripUI(true);
+      showToast('Viaje reanudado en vivo');
+    });
+
+    // Driver Feedback (Sugerencias & Reportar error)
+    function openDriverFeedback(type) {
+      driverState.feedbackType = type;
+      const isErr = type === 'error';
+      document.getElementById('driverFeedbackTitle').textContent = isErr ? 'Reportar un error en la app' : 'Enviar sugerencia para choferes';
+      document.getElementById('driverFeedbackTitle').className = isErr ? 'text-base font-bold text-rose-300' : 'text-base font-bold text-sky-300';
+      document.getElementById('driverFeedbackDesc').textContent = isErr
+        ? 'Escribí cuál fue el problema (ej: GPS, botón que no anda, horario incorrecto).'
+        : 'Contanos qué te ayudaría a trabajar mejor con CerroLargo Bus.';
+      document.getElementById('driverFeedbackText').value = '';
+      document.getElementById('btnSendDriverFeedback').className = isErr
+        ? 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold'
+        : 'px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold';
+      document.getElementById('modalDriverFeedback').classList.remove('hidden');
+    }
+    document.getElementById('btnDriverSuggest').addEventListener('click', () => openDriverFeedback('sugerencia'));
+    document.getElementById('btnDriverError').addEventListener('click', () => openDriverFeedback('error'));
+    document.getElementById('btnSendDriverFeedback').addEventListener('click', async () => {
+      const msg = document.getElementById('driverFeedbackText').value.trim();
+      if (msg.length < 5) {
+        showToast('Describí brevemente tu mensaje');
+        return;
+      }
+      const { routeId } = getSelectedRouteOptionMeta();
+      const payload = {
+        type: driverState.feedbackType,
+        source: 'chofer',
+        message: msg,
+        company: document.getElementById('companySelect').value || '',
+        routeId: routeId || '',
+        busCode: document.getElementById('busCodeInput').value.trim() || '',
+        userEmail: driverState.user ? driverState.user.email : '',
+        userName: driverState.user ? (driverState.user.displayName || 'Chofer') : 'Chofer',
+        createdMs: Date.now()
+      };
+      if (fbDb) {
+        try {
+          await fbDb.collection('feedback_reports').add({
+            ...payload,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (e) {}
+      }
+      document.getElementById('modalDriverFeedback').classList.add('hidden');
+      showToast(driverState.feedbackType === 'error' ? 'Error reportado. ¡Gracias!' : 'Sugerencia enviada. ¡Gracias!');
     });
 
     window.addEventListener('beforeunload', () => {
@@ -662,6 +1239,191 @@
         } catch (e) {}
       }
     });
+
+    // ==============================
+    // V1.5: FIJAR CELULAR AL ÓMNIBUS + PARADA SOLICITADA POR PASAJERO
+    // ==============================
+    function getLockedDeviceBus() {
+      try {
+        const raw = localStorage.getItem('clb_locked_device_bus');
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function renderDeviceLockUI() {
+      const titleEl = document.getElementById('deviceLockTitle');
+      const subEl = document.getElementById('deviceLockSub');
+      const btn = document.getElementById('btnLockDeviceToBus');
+      if (!titleEl || !btn) return;
+      const locked = getLockedDeviceBus();
+      if (locked && locked.code) {
+        titleEl.textContent = `🔒 Celular fijado a: ${locked.code}`;
+        titleEl.className = 'text-[11px] font-bold text-emerald-300 truncate';
+        subEl.textContent = 'La alarma de salida/retraso solo sonará para este coche y su recorrido asignado.';
+        btn.textContent = 'Liberar';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-bold shrink-0 transition';
+      } else {
+        titleEl.textContent = '📱 Celular sin coche fijo';
+        titleEl.className = 'text-[11px] font-bold text-slate-200 truncate';
+        subEl.textContent = 'Fijalo para que la alarma de retraso suene solo en este ómnibus.';
+        btn.textContent = 'Fijar a este coche';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold shrink-0 transition';
+      }
+    }
+
+    const btnLock = document.getElementById('btnLockDeviceToBus');
+    if (btnLock) {
+      btnLock.addEventListener('click', () => {
+        const locked = getLockedDeviceBus();
+        if (locked && locked.code) {
+          try { localStorage.removeItem('clb_locked_device_bus'); } catch (e) {}
+          showToast('Celular liberado: ahora podés elegir otro coche');
+        } else {
+          const code = (document.getElementById('busCodeInput').value || '').trim();
+          const company = document.getElementById('companySelect').value || '';
+          const routeId = document.getElementById('routeSelect').value || '';
+          if (!code) {
+            showToast('Primero elegí o escribí el número/nombre del coche');
+            return;
+          }
+          try {
+            localStorage.setItem('clb_locked_device_bus', JSON.stringify({ code, company, routeId, lockedAt: Date.now() }));
+          } catch (e) {}
+          showToast(`Celular fijado exclusivamente a "${code}"`);
+        }
+        renderDeviceLockUI();
+        checkDepartureReminder();
+      });
+    }
+    renderDeviceLockUI();
+
+    // --- Real-time Stop Requests listener ---
+    let activeStopRequests = {};
+    let knownStopRequestIds = new Set();
+    let stopReqUnsub = null;
+
+    function startStopRequestsListener() {
+      if (!fbDb || stopReqUnsub) return;
+      try {
+        stopReqUnsub = fbDb.collection('stop_requests')
+          .where('status', '==', 'pending')
+          .onSnapshot((snap) => {
+            const myCompany = (document.getElementById('companySelect').value || '').toLowerCase();
+            const myRouteId = document.getElementById('routeSelect').value || '';
+            const myCode = (document.getElementById('busCodeInput').value || '').trim().toLowerCase();
+            const nextMap = {};
+            let gotNew = false;
+
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              if (d.createdMs && (Date.now() - d.createdMs) > 3 * 3600 * 1000) return;
+
+              const matchBus = !d.busCode || !myCode || d.busCode.toLowerCase() === myCode;
+              const matchRoute = !d.routeId || !myRouteId || d.routeId === myRouteId;
+              const matchCompany = !d.company || !myCompany || d.company.toLowerCase() === myCompany;
+              if (!(matchBus && matchRoute && matchCompany)) return;
+
+              const prev = activeStopRequests[doc.id];
+              nextMap[doc.id] = { id: doc.id, ...d, approached: prev ? prev.approached : false };
+              if (!knownStopRequestIds.has(doc.id)) {
+                knownStopRequestIds.add(doc.id);
+                gotNew = true;
+              }
+            });
+
+            activeStopRequests = nextMap;
+            renderStopRequestAlert();
+            if (gotNew) {
+              playChime();
+              try { if (navigator.vibrate) navigator.vibrate([250, 100, 250]); } catch (e) {}
+            }
+          }, (err) => {
+            console.warn('stop_requests listener error:', err);
+          });
+      } catch (e) {}
+    }
+
+    function renderStopRequestAlert(distText) {
+      const banner = document.getElementById('stopRequestAlertBanner');
+      const titleEl = document.getElementById('stopRequestAlertTitle');
+      const subEl = document.getElementById('stopRequestAlertSub');
+      if (!banner) return;
+      const list = Object.values(activeStopRequests);
+      if (list.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const first = list[0];
+      const extra = list.length > 1 ? ` (+${list.length - 1} más)` : '';
+      titleEl.textContent = `Siguiente parada solicitada: ${first.stopName || 'Parada'}${extra}`;
+      subEl.textContent = distText
+        ? `${distText} — se quita sola al pasar y reanudar la marcha.`
+        : 'Un pasajero solicitó esta parada. Se quita sola al pasar y reanudar la marcha.';
+      banner.classList.remove('hidden');
+    }
+
+    async function completeStopRequest(reqId) {
+      if (!reqId) return;
+      delete activeStopRequests[reqId];
+      renderStopRequestAlert();
+      if (fbDb) {
+        try {
+          await fbDb.collection('stop_requests').doc(reqId).set({
+            status: 'completed',
+            completedMs: Date.now()
+          }, { merge: true });
+        } catch (e) {}
+      }
+    }
+
+    function checkStopRequestsProximity(lat, lng, speedKmh) {
+      const list = Object.values(activeStopRequests);
+      if (list.length === 0) return;
+
+      let closestText = '';
+      let closestDist = 9999;
+
+      list.forEach(req => {
+        if (typeof req.stopLat !== 'number' || typeof req.stopLng !== 'number') return;
+        const dKm = haversineKm(lat, lng, req.stopLat, req.stopLng);
+        if (dKm < closestDist) {
+          closestDist = dKm;
+          const m = Math.round(dKm * 1000);
+          closestText = m < 1000 ? `A ${m} m` : `A ${dKm.toFixed(1)} km`;
+        }
+        if (dKm <= 0.14) {
+          req.approached = true;
+        }
+        if (req.approached && (dKm >= 0.18 || (dKm >= 0.10 && speedKmh >= 8))) {
+          completeStopRequest(req.id);
+          showToast(`Parada "${req.stopName}" completada y notificación ocultada`);
+        }
+      });
+
+      if (Object.keys(activeStopRequests).length > 0 && closestText) {
+        renderStopRequestAlert(closestText);
+      }
+    }
+
+    const btnDismissReq = document.getElementById('btnDismissStopRequest');
+    if (btnDismissReq) {
+      btnDismissReq.addEventListener('click', () => {
+        const list = Object.values(activeStopRequests);
+        if (list.length > 0) {
+          completeStopRequest(list[0].id);
+          showToast('Notificación descartada');
+        }
+      });
+    }
+
+    const stopReqInitTimer = setInterval(() => {
+      if (typeof fbDb !== 'undefined' && fbDb) {
+        startStopRequestsListener();
+        clearInterval(stopReqInitTimer);
+      }
+    }, 1500);
   </script>
 </body>
 </html>

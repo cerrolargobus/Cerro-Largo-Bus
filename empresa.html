@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CerroLargo Bus — Portal de Empresas y Agencias</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-[#132E4C] text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-5 8v-4h4v4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v1.1</span>
+          </div>
+          <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="https://stivennicolas1234567890-jpg.github.io/Cerro-Largo-Bus/" class="hidden sm:inline-flex text-xs font-medium text-sky-200 hover:text-white px-2.5 py-1.5 rounded-lg border border-white/15">Mapa</a>
+        <button id="btnAuth" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 transition shadow-sm">Ingresar con Google</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main container -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
+
+    <!-- Login required / unauthorized state -->
+    <section id="gateScreen" class="bg-white border border-slate-200 rounded-3xl p-8 max-w-lg mx-auto text-center shadow-sm space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h2 id="gateTitle" class="text-xl font-extrabold text-slate-900">Acceso exclusivo para empresas</h2>
+      <p id="gateMessage" class="text-sm text-slate-600 leading-relaxed">
+        Iniciá sesión con el <strong>Gmail autorizado de tu empresa</strong> para crear tus ómnibus, cargar horarios y recorridos locales, gestionar cancelaciones y consultar reportes diarios, semanales y mensuales.
+      </p>
+      <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+        Cada empresa ve <strong>únicamente sus propios coches, horarios y reportes</strong>. No tiene acceso a los datos de otras empresas.
+      </p>
+      <button id="btnGateLogin" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#132E4C] hover:bg-sky-900 text-white font-bold text-sm transition shadow-md">
+        Ingresar con Google
+      </button>
+    </section>
+
+    <!-- Authenticated Workspace -->
+    <div id="workspace" class="hidden space-y-5">
+
+      <!-- Admin-only company selector & email assignment strip -->
+      <section id="adminStrip" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">Modo Administrador General</span>
+            <p class="text-xs text-indigo-950 mt-1">Podés elegir qué empresa gestionar o asignar el Gmail oficial de cada una (ej. La Flotta y Empresa de Prueba).</p>
+          </div>
+          <select id="adminCompanySwitch" class="px-3 py-2 text-xs font-bold bg-white border border-indigo-300 rounded-xl text-slate-900"></select>
+        </div>
+        <div id="adminEmailAssignList" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+      </section>
+
+      <!-- Active Company Banner + Nav Tabs -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span id="activeCompDot" class="w-3.5 h-3.5 rounded-full bg-sky-600 shrink-0"></span>
+            <div>
+              <h2 id="activeCompTitle" class="text-lg font-extrabold text-slate-900 leading-tight">Empresa</h2>
+              <p id="activeUserEmail" class="text-xs text-slate-500"></p>
+            </div>
+          </div>
+          <span id="cloudStatus" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Conectado</span>
+        </div>
+
+        <nav class="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+          <button data-ptab="flota" class="ptab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-[#132E4C] text-white transition">1. Mis Ómnibus</button>
+          <button data-ptab="horarios" class="ptab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">2. Líneas y Horarios</button>
+          <button data-ptab="control" class="ptab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">3. Cancelar / Incidentes</button>
+          <button data-ptab="reportes" class="ptab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">4. Reportes de Puntualidad</button>
+        </nav>
+      </section>
+
+      <!-- TAB 1: FLOTA (Ómnibus propios) -->
+      <section id="ptab-flota" class="space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+          <h3 class="text-sm font-extrabold text-slate-900">Agregar nuevo ómnibus de mi empresa</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input id="newBusCode" type="text" placeholder="Ej: Coche 22 • Interno 4" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+            <input id="newBusPlate" type="text" placeholder="Matrícula (opcional)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+            <select id="newBusRoute" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"></select>
+          </div>
+          <button id="btnAddBus" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs">
+            + Guardar ómnibus
+          </button>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">Ómnibus registrados (solo mi empresa)</h3>
+          <div id="companyBusList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LÍNEAS, RECORRIDOS URBANOS Y HORARIOS -->
+      <section id="ptab-horarios" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">Crear nueva línea o recorrido local urbano</h3>
+            <select id="newRouteType" class="px-3 py-1.5 text-xs font-bold border border-emerald-300 bg-emerald-50 text-emerald-900 rounded-xl">
+              <option value="interdepartamental">Interdepartamental (Ruta)</option>
+              <option value="urbano">Local / Urbano (Ciudad)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="newRouteName" type="text" placeholder="Nombre (ej: Línea 1 Centro - Barrio / Melo - Río Branco)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="newRouteFirstTime" type="time" value="08:00" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+              <select id="newRouteDays" class="px-2 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="Todos Los Días">Todos Los Días</option>
+                <option value="Lunes a Viernes">Lunes a Viernes</option>
+                <option value="Lunes a Sábado">Lunes a Sábado</option>
+                <option value="Sábado y Domingo">Sábado y Domingo</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 block mb-1">Parada de origen</label>
+              <select id="newRouteFrom" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"></select>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 block mb-1">Parada de destino</label>
+              <select id="newRouteTo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"></select>
+            </div>
+          </div>
+
+          <!-- Ordered stops builder for Urban / Local routes -->
+          <div id="urbanStopsBuilder" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
+            <p class="text-xs font-bold text-emerald-950">Secuencia de paradas del recorrido urbano local</p>
+            <div class="flex gap-2">
+              <select id="urbanStopPick" class="flex-1 px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white"></select>
+              <button id="btnAddUrbanStop" type="button" class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">+ Agregar parada</button>
+            </div>
+            <div id="urbanStopsSequenceList" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+          </div>
+
+          <button id="btnCreateRoute" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+            + Crear recorrido y horario
+          </button>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">Agregar horario a una línea existente</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <select id="addTimeRouteSelect" class="sm:col-span-2 px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"></select>
+            <input id="addTimeInput" type="time" value="14:00" class="px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+            <select id="addTimeDays" class="px-2 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+              <option value="Todos Los Días">Todos Los Días</option>
+              <option value="Lunes a Viernes">Lunes a Viernes</option>
+              <option value="Lunes a Sábado">Lunes a Sábado</option>
+              <option value="Sábado y Domingo">Sábado y Domingo</option>
+            </select>
+          </div>
+          <button id="btnAddScheduleTime" class="px-4 py-2 rounded-xl bg-[#132E4C] hover:bg-sky-900 text-white text-xs font-bold transition">
+            + Agregar salida
+          </button>
+          <div id="companyRoutesList" class="space-y-3 pt-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CONTROL DE VIAJES (Cancelar / Retrasar / Rotura) -->
+      <section id="ptab-control" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Registrar cancelación o retraso desde la agencia</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Si un coche no sale a la hora estimada por cancelación o rotura del vehículo, avisá acá para que quede registrado en el reporte y los pasajeros lo vean en tiempo real.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="ctrlRouteSelect" class="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"></select>
+            <input id="ctrlBusCode" type="text" placeholder="Ej: Coche 14" class="px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+            <input id="ctrlScheduledTime" type="time" value="14:00" class="px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="ctrlStatus" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white">
+              <option value="cancelado">Cancelado</option>
+              <option value="retrasado">Retrasado</option>
+              <option value="interrumpido">Interrumpido en ruta</option>
+            </select>
+            <select id="ctrlReason" class="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+              <option value="cancelacion_viaje">Cancelación del viaje</option>
+              <option value="rotura_vehiculo">Rotura del vehículo (registro empresa)</option>
+              <option value="accidente">Accidente</option>
+              <option value="transito">Demora / tránsito</option>
+              <option value="otro">Otro motivo</option>
+            </select>
+            <input id="ctrlExtraMin" type="number" min="0" placeholder="Min. demora / reanudación" class="px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+          </div>
+          <input id="ctrlDetail" type="text" placeholder="Detalle para pasajeros y registro interno (opcional)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+          <button id="btnPublishAgencyIncident" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs">
+            Registrar y notificar en tiempo real
+          </button>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">Incidentes y cancelaciones recientes de mi empresa</h3>
+          <div id="agencyIncidentsList" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: REPORTES DIARIO / SEMANAL / MENSUAL -->
+      <section id="ptab-reportes" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">Reporte de Puntualidad y Salidas</h3>
+              <p class="text-xs text-slate-500">Muestra solo los viajes registrados para tu empresa.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button data-period="diario" class="period-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#132E4C] text-white">Diario (Hoy)</button>
+              <button data-period="semanal" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Semanal (7 días)</button>
+              <button data-period="mensual" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Mensual (30 días)</button>
+              <button id="btnExportCsv" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Exportar CSV</button>
+            </div>
+          </div>
+
+          <div id="reportKpis" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-[#132E4C] text-white">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Fecha</th>
+                  <th class="px-3 py-2.5 font-semibold">Recorrido</th>
+                  <th class="px-3 py-2.5 font-semibold">Coche</th>
+                  <th class="px-3 py-2.5 font-semibold">Prog.</th>
+                  <th class="px-3 py-2.5 font-semibold">Salida</th>
+                  <th class="px-3 py-2.5 font-semibold">Llegada / Estado</th>
+                  <th class="px-3 py-2.5 font-semibold">Motivo / Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="reportTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center"></div>
+
+  <script>
+    const ADMIN_EMAIL = 'stivennicolas1234567890@gmail.com';
+    const firebaseConfig = {
+      apiKey: "AIzaSyDjLZV7lv0aYGNtyskBdcFe0KGVRkWH5ps",
+      authDomain: "cerro-largo-bus.firebaseapp.com",
+      projectId: "cerro-largo-bus",
+      storageBucket: "cerro-largo-bus.firebasestorage.app",
+      messagingSenderId: "971927621851",
+      appId: "1:971927621851:web:c73877d6b0a00feca77cfe"
+    };
+
+    let fbAuth = null;
+    let fbDb = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+      }
+    } catch (e) {}
+
+    const DEFAULT_COMPANIES = [
+      { id: 'la_flotta', name: 'La Flotta', ownerEmail: '', color: '#0284c7', authorizedToCreateBuses: true },
+      { id: 'empresa_prueba', name: 'Empresa de Prueba', ownerEmail: '', color: '#10b981', authorizedToCreateBuses: true }
+    ];
+
+    const pState = {
+      user: null,
+      isAdmin: false,
+      activeCompany: null,
+      companies: DEFAULT_COMPANIES,
+      routes: [],
+      stops: [],
+      busCatalog: [],
+      tripEvents: [],
+      urbanSequence: [],
+      reportPeriod: 'diario'
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._ptToast);
+      window._ptToast = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function getTodayDateStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    async function syncItems(docName, items) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection('app_data').doc(docName).set({
+          items,
+          updatedMs: Date.now(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } catch (err) {
+        showToast('Error al guardar en Firebase: ' + (err.code || err.message));
+      }
+    }
+
+    function resolveAccess() {
+      const gate = document.getElementById('gateScreen');
+      const ws = document.getElementById('workspace');
+      const adminStrip = document.getElementById('adminStrip');
+      const btnAuth = document.getElementById('btnAuth');
+
+      if (!pState.user) {
+        btnAuth.textContent = 'Ingresar con Google';
+        gate.classList.remove('hidden');
+        ws.classList.add('hidden');
+        document.getElementById('gateTitle').textContent = 'Acceso exclusivo para empresas';
+        document.getElementById('gateMessage').innerHTML = 'Iniciá sesión con el <strong>Gmail autorizado de tu empresa</strong> para crear ómnibus, horarios y recorridos locales, y ver tus reportes.';
+        return;
+      }
+
+      btnAuth.textContent = 'Salir';
+      const email = (pState.user.email || '').trim().toLowerCase();
+      pState.isAdmin = email === ADMIN_EMAIL.toLowerCase();
+
+      const matchedComp = pState.companies.find(c => (c.ownerEmail || '').trim().toLowerCase() === email && email !== '');
+      if (pState.isAdmin) {
+        if (!pState.activeCompany || !pState.companies.some(c => c.id === pState.activeCompany.id)) {
+          pState.activeCompany = matchedComp || pState.companies[0] || null;
+        }
+        adminStrip.classList.remove('hidden');
+        renderAdminCompanyControls();
+      } else if (matchedComp) {
+        pState.activeCompany = matchedComp;
+        adminStrip.classList.add('hidden');
+      } else {
+        pState.activeCompany = null;
+        gate.classList.remove('hidden');
+        ws.classList.add('hidden');
+        document.getElementById('gateTitle').textContent = 'Correo no autorizado todavía';
+        document.getElementById('gateMessage').innerHTML = `Tu correo <strong>${email}</strong> aún no está asignado a ninguna empresa en CerroLargo Bus. Pedile al administrador que lo cargue en la ficha de tu empresa.`;
+        return;
+      }
+
+      gate.classList.add('hidden');
+      ws.classList.remove('hidden');
+      renderAllPortalViews();
+    }
+
+    function renderAdminCompanyControls() {
+      const sel = document.getElementById('adminCompanySwitch');
+      sel.innerHTML = pState.companies.map(c => `<option value="${c.id}">${c.name}${c.ownerEmail ? ` (${c.ownerEmail})` : ' (Sin Gmail)'}</option>`).join('');
+      if (pState.activeCompany) sel.value = pState.activeCompany.id;
+
+      const list = document.getElementById('adminEmailAssignList');
+      list.innerHTML = pState.companies.map(c => `
+        <div class="flex items-center gap-2 bg-white border border-indigo-200 rounded-xl px-2.5 py-2 text-xs">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.color || '#0284c7'}"></span>
+          <strong class="shrink-0">${c.name}</strong>
+          <input type="email" data-em-input="${c.id}" value="${c.ownerEmail || ''}" placeholder="Gmail oficial" class="flex-1 min-w-0 px-2 py-1 text-xs border border-slate-300 rounded-lg" />
+          <button data-em-save="${c.id}" class="px-2.5 py-1 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shrink-0">Guardar / Cambiar</button>
+          ${c.ownerEmail ? `<button data-em-clear="${c.id}" class="px-2 py-1 text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg shrink-0">Quitar</button>` : ''}
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-em-clear]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const cid = btn.getAttribute('data-em-clear');
+          const comp = pState.companies.find(x => x.id === cid);
+          if (!comp) return;
+          comp.ownerEmail = '';
+          await syncItems('companies', pState.companies);
+          showToast(`Gmail quitado de ${comp.name}`);
+          renderAdminCompanyControls();
+        });
+      });
+
+      list.querySelectorAll('[data-em-save]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const cid = btn.getAttribute('data-em-save');
+          const inp = list.querySelector(`[data-em-input="${cid}"]`);
+          const val = (inp ? inp.value : '').trim().toLowerCase();
+          const comp = pState.companies.find(x => x.id === cid);
+          if (!comp) return;
+          comp.ownerEmail = val;
+          comp.authorizedToCreateBuses = true;
+          await syncItems('companies', pState.companies);
+          showToast(val ? `Gmail de ${comp.name} actualizado a ${val}` : `Gmail de ${comp.name} quedó en blanco`);
+          renderAdminCompanyControls();
+        });
+      });
+    }
+
+    document.getElementById('adminCompanySwitch').addEventListener('change', (e) => {
+      const comp = pState.companies.find(c => c.id === e.target.value);
+      if (comp) {
+        pState.activeCompany = comp;
+        renderAllPortalViews();
+      }
+    });
+
+    function getCompanyRoutes() {
+      if (!pState.activeCompany) return [];
+      return pState.routes.filter(r => r.company === pState.activeCompany.name);
+    }
+
+    function getCompanyBuses() {
+      if (!pState.activeCompany) return [];
+      return pState.busCatalog.filter(b => b.company === pState.activeCompany.name);
+    }
+
+    function getCompanyEvents() {
+      if (!pState.activeCompany) return [];
+      return pState.tripEvents.filter(ev => ev.company === pState.activeCompany.name);
+    }
+
+    function renderAllPortalViews() {
+      if (!pState.activeCompany) return;
+      document.getElementById('headerCompanyLabel').textContent = `${pState.activeCompany.name} • Panel independiente`;
+      document.getElementById('activeCompTitle').textContent = pState.activeCompany.name;
+      document.getElementById('activeCompDot').style.background = pState.activeCompany.color || '#0284c7';
+      document.getElementById('activeUserEmail').textContent = `Sesión: ${pState.user ? pState.user.email : ''}`;
+
+      renderStopPickers();
+      renderFleetTab();
+      renderRoutesTab();
+      renderControlTab();
+      renderReportsTab();
+    }
+
+    function renderStopPickers() {
+      const opts = pState.stops.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      ['newRouteFrom', 'newRouteTo', 'urbanStopPick'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.innerHTML !== opts) el.innerHTML = opts;
+      });
+    }
+
+    function renderFleetTab() {
+      const compRoutes = getCompanyRoutes();
+      const routeSel = document.getElementById('newBusRoute');
+      routeSel.innerHTML = compRoutes.length
+        ? compRoutes.map(r => `<option value="${r.id}">${r.name}</option>`).join('')
+        : '<option value="">Creá una línea primero</option>';
+
+      const buses = getCompanyBuses();
+      const list = document.getElementById('companyBusList');
+      if (buses.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 col-span-full">Todavía no creaste ómnibus para tu empresa.</p>';
+        return;
+      }
+      list.innerHTML = buses.map(b => {
+        const rt = pState.routes.find(r => r.id === b.routeId);
+        return `
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-slate-900 truncate">${b.code}</p>
+              <p class="text-xs text-slate-600 truncate">${rt ? rt.name : 'Sin línea asignada'}</p>
+              ${b.plate ? `<p class="text-[11px] text-slate-400">Matrícula: ${b.plate}</p>` : ''}
+            </div>
+            <button data-del-bus="${b.id}" class="text-[11px] font-bold text-rose-600 hover:text-rose-800 shrink-0">Quitar</button>
+          </div>
+        `;
+      }).join('');
+      list.querySelectorAll('[data-del-bus]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-del-bus');
+          pState.busCatalog = pState.busCatalog.filter(x => x.id !== id);
+          await syncItems('buses_catalog', pState.busCatalog);
+          renderFleetTab();
+          showToast('Ómnibus eliminado');
+        });
+      });
+    }
+
+    function renderRoutesTab() {
+      const compRoutes = getCompanyRoutes();
+      const addSel = document.getElementById('addTimeRouteSelect');
+      addSel.innerHTML = compRoutes.length
+        ? compRoutes.map(r => `<option value="${r.id}">${r.name}${r.routeType === 'urbano' ? ' [Urbano]' : ''}</option>`).join('')
+        : '<option value="">Sin líneas todavía</option>';
+
+      const list = document.getElementById('companyRoutesList');
+      if (compRoutes.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500">Todavía no cargaste recorridos para tu empresa.</p>';
+        return;
+      }
+      list.innerHTML = compRoutes.map(r => {
+        const badge = r.routeType === 'urbano'
+          ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Urbano Local</span>'
+          : '<span class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">Ruta</span>';
+        const timesHtml = (r.times || []).map((t, idx) => `
+          <span class="inline-flex items-center gap-1.5 text-[11px] bg-white border border-slate-200 px-2 py-1 rounded-lg">
+            <strong>${t.time} hs</strong> <span class="text-slate-500">${t.days}</span>
+            <button data-del-time="${r.id}::${idx}" class="text-rose-500 hover:text-rose-700 font-bold ml-1">&times;</button>
+          </span>
+        `).join('');
+        return `
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <strong class="text-sm text-slate-900">${r.name}</strong>
+                ${badge}
+              </div>
+              <span class="text-[11px] text-slate-500">${(r.times || []).length} salidas</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${timesHtml || '<span class="text-xs text-slate-400">Sin horarios cargados</span>'}</div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-del-time]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const [rid, idxStr] = btn.getAttribute('data-del-time').split('::');
+          const rt = pState.routes.find(r => r.id === rid);
+          if (!rt || !Array.isArray(rt.times)) return;
+          rt.times.splice(parseInt(idxStr, 10), 1);
+          await syncItems('routes', pState.routes);
+          renderRoutesTab();
+          showToast('Horario eliminado');
+        });
+      });
+    }
+
+    function renderControlTab() {
+      const compRoutes = getCompanyRoutes();
+      const sel = document.getElementById('ctrlRouteSelect');
+      sel.innerHTML = compRoutes.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+
+      const evs = getCompanyEvents().filter(ev => ['cancelado', 'retrasado', 'interrumpido'].includes(ev.status)).slice(0, 20);
+      const list = document.getElementById('agencyIncidentsList');
+      if (evs.length === 0) {
+        list.innerHTML = '<p class="text-slate-500">Sin incidentes, retrasos ni cancelaciones registrados.</p>';
+        return;
+      }
+      list.innerHTML = evs.map(ev => `
+        <div class="border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 mr-1.5">${ev.status}</strong>
+            <strong>${ev.busCode || 'Unidad'}</strong> • ${ev.routeName || ev.routeId} (${ev.scheduledTime || '—'} hs)
+            <span class="text-slate-600">— ${ev.reasonDetail || ev.reason || ''}</span>
+          </div>
+          <span class="text-[11px] text-slate-400">${ev.scheduledDate || ''}</span>
+        </div>
+      `).join('');
+    }
+
+    function getFilteredReportEvents() {
+      const evs = getCompanyEvents();
+      const now = Date.now();
+      const today = getTodayDateStr();
+      if (pState.reportPeriod === 'diario') return evs.filter(e => e.scheduledDate === today);
+      if (pState.reportPeriod === 'semanal') return evs.filter(e => now - (e.updatedMs || 0) <= 7 * 86400000);
+      return evs.filter(e => now - (e.updatedMs || 0) <= 30 * 86400000);
+    }
+
+    function renderReportsTab() {
+      const evs = getFilteredReportEvents();
+      const total = evs.length;
+      const onTime = evs.filter(e => e.punctualityStart === 'en_hora' && e.status !== 'cancelado').length;
+      const delayed = evs.filter(e => e.punctualityStart === 'retrasado' || e.status === 'retrasado').length;
+      const cancelled = evs.filter(e => e.status === 'cancelado').length;
+      const breakdowns = evs.filter(e => e.reason === 'rotura_vehiculo' || e.reason === 'accidente').length;
+
+      document.getElementById('reportKpis').innerHTML = [
+        ['Total viajes', total, 'bg-slate-50 text-slate-900 border-slate-200'],
+        ['En hora', onTime, 'bg-emerald-50 text-emerald-900 border-emerald-200'],
+        ['Retrasados', delayed, 'bg-amber-50 text-amber-900 border-amber-200'],
+        ['Cancelados', cancelled, 'bg-rose-50 text-rose-900 border-rose-200'],
+        ['Roturas / Acc.', breakdowns, 'bg-orange-50 text-orange-900 border-orange-200']
+      ].map(([label, val, cls]) => `
+        <div class="rounded-xl border p-3 ${cls}">
+          <span class="text-[11px] font-medium block">${label}</span>
+          <strong class="text-xl font-extrabold">${val}</strong>
+        </div>
+      `).join('');
+
+      const tbody = document.getElementById('reportTableBody');
+      if (evs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-6 text-center text-slate-500">Sin viajes registrados en este período todavía.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = evs.map(e => {
+        const startLbl = e.status === 'cancelado' ? 'No salió' : (e.punctualityStart === 'retrasado' ? `Retrasado (+${e.delayMinutes || 0}m)` : 'En hora');
+        const endLbl = e.status === 'finalizado' ? (e.punctualityEnd === 'retrasado' ? 'Llegó retrasado' : 'Llegó en hora') : e.status;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 whitespace-nowrap">${e.scheduledDate || '—'}</td>
+            <td class="px-3 py-2 font-semibold">${e.routeName || e.routeId || '—'}</td>
+            <td class="px-3 py-2">${e.busCode || '—'}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${e.scheduledTime || '—'}</td>
+            <td class="px-3 py-2 font-semibold">${startLbl}</td>
+            <td class="px-3 py-2 capitalize">${endLbl}</td>
+            <td class="px-3 py-2 text-slate-600">${e.reasonDetail || e.reason || '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Event Bindings
+    document.querySelectorAll('.ptab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-ptab');
+        ['flota', 'horarios', 'control', 'reportes'].forEach(k => {
+          document.getElementById('ptab-' + k).classList.toggle('hidden', k !== t);
+        });
+        document.querySelectorAll('.ptab-btn').forEach(b => {
+          const active = b.getAttribute('data-ptab') === t;
+          b.className = active
+            ? 'ptab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-[#132E4C] text-white transition'
+            : 'ptab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        });
+      });
+    });
+
+    document.querySelectorAll('.period-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pState.reportPeriod = btn.getAttribute('data-period');
+        document.querySelectorAll('.period-btn').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'period-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#132E4C] text-white'
+            : 'period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700';
+        });
+        renderReportsTab();
+      });
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const evs = getFilteredReportEvents();
+      const rows = [['Fecha', 'Empresa', 'Recorrido', 'Coche', 'Hora Programada', 'Salida', 'Estado/Llegada', 'Demora(min)', 'Motivo', 'Detalle']];
+      evs.forEach(e => {
+        rows.push([
+          e.scheduledDate || '', e.company || '', e.routeName || e.routeId || '', e.busCode || '',
+          e.scheduledTime || '', e.punctualityStart || '', e.status || '', e.delayMinutes || 0,
+          e.reason || '', (e.reasonDetail || '').replace(/[\r\n,]+/g, ' ')
+        ]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reporte_${(pState.activeCompany ? pState.activeCompany.id : 'empresa')}_${pState.reportPeriod}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Reporte CSV descargado');
+    });
+
+    document.getElementById('newRouteType').addEventListener('change', (e) => {
+      document.getElementById('urbanStopsBuilder').classList.toggle('hidden', e.target.value !== 'urbano');
+    });
+    document.getElementById('btnAddUrbanStop').addEventListener('click', () => {
+      const id = document.getElementById('urbanStopPick').value;
+      if (!id) return;
+      pState.urbanSequence.push(id);
+      const el = document.getElementById('urbanStopsSequenceList');
+      el.innerHTML = pState.urbanSequence.map((sid, i) => {
+        const st = pState.stops.find(s => s.id === sid);
+        return `<span class="bg-white border border-emerald-300 px-2 py-0.5 rounded-full font-semibold">${i + 1}. ${st ? st.name : sid}</span>`;
+      }).join('');
+    });
+
+    document.getElementById('btnAddBus').addEventListener('click', async () => {
+      if (!pState.activeCompany) return;
+      const code = document.getElementById('newBusCode').value.trim();
+      const plate = document.getElementById('newBusPlate').value.trim();
+      const routeId = document.getElementById('newBusRoute').value;
+      if (!code) { showToast('Ingresá el nombre o número del ómnibus'); return; }
+      pState.busCatalog.push({
+        id: 'bus_' + Date.now(),
+        code,
+        plate,
+        company: pState.activeCompany.name,
+        routeId
+      });
+      await syncItems('buses_catalog', pState.busCatalog);
+      document.getElementById('newBusCode').value = '';
+      document.getElementById('newBusPlate').value = '';
+      renderFleetTab();
+      showToast(`Ómnibus "${code}" creado para ${pState.activeCompany.name}`);
+    });
+
+    document.getElementById('btnCreateRoute').addEventListener('click', async () => {
+      if (!pState.activeCompany) return;
+      const routeType = document.getElementById('newRouteType').value;
+      const name = document.getElementById('newRouteName').value.trim();
+      const from = document.getElementById('newRouteFrom').value;
+      const to = document.getElementById('newRouteTo').value;
+      const firstTime = document.getElementById('newRouteFirstTime').value || '08:00';
+      const days = document.getElementById('newRouteDays').value;
+      if (!name) { showToast('Ingresá el nombre del recorrido'); return; }
+      pState.routes.push({
+        id: (routeType === 'urbano' ? 'urb_' : 'rt_') + Date.now(),
+        company: pState.activeCompany.name,
+        name,
+        from,
+        to,
+        routeType,
+        stopsSequence: routeType === 'urbano' ? [...pState.urbanSequence] : [],
+        color: pState.activeCompany.color || '#0284c7',
+        times: [{ time: firstTime, days }]
+      });
+      pState.urbanSequence = [];
+      document.getElementById('urbanStopsSequenceList').innerHTML = '';
+      document.getElementById('newRouteName').value = '';
+      await syncItems('routes', pState.routes);
+      renderAllPortalViews();
+      showToast(`Recorrido "${name}" creado en tiempo real`);
+    });
+
+    document.getElementById('btnAddScheduleTime').addEventListener('click', async () => {
+      const rid = document.getElementById('addTimeRouteSelect').value;
+      const timeVal = document.getElementById('addTimeInput').value;
+      const daysVal = document.getElementById('addTimeDays').value;
+      const rt = pState.routes.find(r => r.id === rid);
+      if (!rt || !timeVal) return;
+      if (!Array.isArray(rt.times)) rt.times = [];
+      rt.times.push({ time: timeVal, days: daysVal });
+      rt.times.sort((a, b) => a.time.localeCompare(b.time));
+      await syncItems('routes', pState.routes);
+      renderRoutesTab();
+      showToast(`Salida ${timeVal} hs agregada a ${rt.name}`);
+    });
+
+    document.getElementById('btnPublishAgencyIncident').addEventListener('click', async () => {
+      if (!pState.activeCompany) return;
+      const routeId = document.getElementById('ctrlRouteSelect').value;
+      const rt = pState.routes.find(r => r.id === routeId);
+      const status = document.getElementById('ctrlStatus').value;
+      const reason = document.getElementById('ctrlReason').value;
+      const extraMin = parseInt(document.getElementById('ctrlExtraMin').value, 10) || 0;
+      const detail = document.getElementById('ctrlDetail').value.trim();
+      const busCode = document.getElementById('ctrlBusCode').value.trim() || `${pState.activeCompany.name} • Unidad`;
+      const scheduledTime = document.getElementById('ctrlScheduledTime').value || '';
+      const tripId = `agency_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+
+      if (fbDb) {
+        try {
+          await fbDb.collection('trip_events').doc(tripId).set({
+            tripId,
+            company: pState.activeCompany.name,
+            companyId: pState.activeCompany.id,
+            routeId,
+            routeName: rt ? rt.name : routeId,
+            busCode,
+            scheduledTime,
+            scheduledDate: getTodayDateStr(),
+            status,
+            reason,
+            reasonDetail: detail || reason,
+            delayMinutes: status === 'retrasado' ? extraMin : 0,
+            estimatedResumeMin: status === 'interrumpido' ? extraMin : 0,
+            punctualityStart: status === 'cancelado' ? 'no_salio' : (status === 'retrasado' ? 'retrasado' : 'en_hora'),
+            punctualityEnd: status === 'cancelado' ? 'no_llego' : status,
+            source: 'empresa',
+            driverEmail: pState.user ? pState.user.email : '',
+            updatedMs: Date.now(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          document.getElementById('ctrlDetail').value = '';
+          showToast('Registro publicado para tu empresa y visible en tiempo real');
+        } catch (err) {
+          showToast('Error al publicar: ' + (err.code || err.message));
+        }
+      }
+    });
+
+    async function doGoogleAuth() {
+      if (!fbAuth) return;
+      if (pState.user) {
+        await fbAuth.signOut();
+        return;
+      }
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        await fbAuth.signInWithPopup(provider);
+      } catch (err) {
+        if (err && err.code === 'auth/popup-blocked') {
+          await fbAuth.signInWithRedirect(provider);
+        }
+      }
+    }
+    document.getElementById('btnAuth').addEventListener('click', doGoogleAuth);
+    document.getElementById('btnGateLogin').addEventListener('click', doGoogleAuth);
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged(u => {
+        pState.user = u || null;
+        resolveAccess();
+      });
+    }
+
+    if (fbDb) {
+      fbDb.collection('app_data').doc('companies').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items) && doc.data().items.length > 0) {
+          pState.companies = doc.data().items;
+          resolveAccess();
+        }
+      }, () => {});
+      fbDb.collection('app_data').doc('routes').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
+          pState.routes = doc.data().items;
+          renderAllPortalViews();
+        }
+      }, () => {});
+      fbDb.collection('app_data').doc('stops').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
+          pState.stops = doc.data().items;
+          renderStopPickers();
+        }
+      }, () => {});
+      fbDb.collection('app_data').doc('buses_catalog').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
+          pState.busCatalog = doc.data().items;
+          renderFleetTab();
+        }
+      }, () => {});
+      fbDb.collection('trip_events').orderBy('updatedMs', 'desc').limit(300).onSnapshot(snap => {
+        const arr = [];
+        snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+        pState.tripEvents = arr;
+        renderControlTab();
+        renderReportsTab();
+      }, () => {});
+    }
+  </script>
+</body>
+</html>

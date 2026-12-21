@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.6</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.9</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -120,6 +120,22 @@
       </div>
     </div>
 
+    <!-- Compact Passenger Actions: Feedback + Link to Empresa -->
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button id="btnPassengerSuggest" class="px-2.5 py-1 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-semibold transition flex items-center gap-1 shrink-0">
+          <span>Sugerencias</span>
+        </button>
+        <button id="btnPassengerReportError" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-semibold transition flex items-center gap-1 shrink-0">
+          <span>Reportar error</span>
+        </button>
+      </div>
+      <a href="https://stivennicolas1234567890-jpg.github.io/Cerro-Largo-Bus/empresa.html" class="text-slate-500 hover:text-sky-700 font-medium underline underline-offset-2 truncate">Portal Empresas</a>
+    </div>
+
+    <!-- Real-Time Trip Incidents / Delays / Cancellations Banner -->
+    <div id="liveIncidentsBanner" class="hidden bg-rose-50 border-b border-rose-200 px-3 sm:px-4 py-2 space-y-1.5"></div>
+
     <!-- Main Content Area -->
     <main class="flex-1 flex flex-col pb-6">
 
@@ -134,11 +150,12 @@
             <button id="btnCancelPickStop" class="bg-slate-900 text-white px-2 py-0.5 rounded-md text-[11px]">Cancelar</button>
           </div>
 
-          <!-- Satellite / Street Toggle -->
-          <button id="btnToggleSatellite" class="absolute bottom-3 left-3 z-[400] bg-white/95 hover:bg-white text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl shadow-md text-xs font-bold flex items-center gap-1.5 transition">
-            <span>🛰️</span>
-            <span id="satLabel">Vista Satélite</span>
-          </button>
+          <!-- Map Style 3-way Switcher -->
+          <div id="mapStyleSwitcher" class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm border border-slate-300 p-1 rounded-xl shadow-md flex items-center gap-1 text-[11px] font-bold">
+            <button data-map-style="osm" class="map-style-btn px-2.5 py-1 rounded-lg bg-sky-600 text-white shadow-xs transition">🗺️ Calles OSM</button>
+            <button data-map-style="esri" class="map-style-btn px-2.5 py-1 rounded-lg text-slate-700 hover:bg-slate-100 transition">Esri</button>
+            <button data-map-style="sat" class="map-style-btn px-2.5 py-1 rounded-lg text-slate-700 hover:bg-slate-100 transition">🛰️ Satélite</button>
+          </div>
 
           <!-- Floating Legend -->
           <div class="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm rounded-xl shadow-md border border-slate-200 px-3 py-2 text-[11px] space-y-1">
@@ -150,6 +167,12 @@
             </div>
             <div class="flex items-center gap-1.5 font-medium text-slate-700">
               <span class="w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow"></span> Tu ubicación
+            </div>
+            <div class="flex items-center gap-1.5 font-medium text-slate-700">
+              <span class="w-3 h-3 rounded-full bg-rose-600 border-2 border-white shadow"></span> Dirección destino
+            </div>
+            <div class="flex items-center gap-1.5 font-medium text-slate-700">
+              <span class="w-4 border-t-2 border-dashed border-rose-500 inline-block"></span> Tramo a pie
             </div>
           </div>
         </div>
@@ -164,12 +187,25 @@
             </div>
             <div class="flex flex-col items-end gap-1.5 shrink-0">
               <span id="stopTelBadge" class="hidden text-[11px] bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-medium"></span>
-              <button id="btnStopAlarm" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shadow-xs">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                <span id="btnStopAlarmLabel">Avisarme a 10 km</span>
-              </button>
+              <div class="flex flex-wrap items-center justify-end gap-1">
+                <select id="alarmRadiusSelect" title="Distancia para recibir el aviso de bajada" class="text-[10px] font-bold px-1.5 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-900 focus:outline-none">
+                  <option value="0.5">500 m</option>
+                  <option value="1">1 km</option>
+                  <option value="2">2 km</option>
+                  <option value="5">5 km</option>
+                  <option value="10" selected>10 km</option>
+                </select>
+                <button id="btnStopAlarm" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shadow-xs">
+                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                  </svg>
+                  <span id="btnStopAlarmLabel">Avisarme</span>
+                </button>
+                <button id="btnRequestStop" title="Avisar al chofer que vas a bajar o subir en esta parada" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 transition flex items-center gap-1 shadow-xs">
+                  <span>🛑</span>
+                  <span id="btnRequestStopLabel">Pedir parada</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -182,6 +218,19 @@
               </div>
             </div>
             <button id="btnCancelArmedAlarm" class="text-[11px] font-semibold bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg shrink-0 transition">
+              Cancelar
+            </button>
+          </div>
+
+          <div id="activeStopRequestBanner" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+              <div class="min-w-0">
+                <div id="activeStopRequestTitle" class="text-xs font-bold text-rose-950 truncate">Parada solicitada al chofer</div>
+                <div id="activeStopRequestSub" class="text-[11px] text-rose-800 truncate">Se cancela sola cuando el ómnibus pasa y retoma la marcha.</div>
+              </div>
+            </div>
+            <button id="btnCancelStopRequest" class="text-[11px] font-semibold bg-white border border-rose-300 hover:bg-rose-100 text-rose-900 px-2.5 py-1 rounded-lg shrink-0 transition">
               Cancelar
             </button>
           </div>
@@ -265,13 +314,25 @@
       <section id="tab-parada" class="hidden flex-1 p-4 space-y-4">
         <div class="space-y-2">
           <h2 class="text-lg font-bold text-slate-900">Buscar por Parada o Dirección</h2>
-          <p class="text-xs text-slate-500">Escribí una localidad, terminal o referencia de Cerro Largo para ver qué paradas tenés más cerca y qué ómnibus paran ahí.</p>
+          <p class="text-xs text-slate-500">Escribí cualquier calle, esquina, comercio o localidad (como en Google Maps) para ver los ómnibus que van hacia ahí y la ruta a pie en línea punteada desde y hacia las paradas más cercanas.</p>
           <div class="flex gap-2">
-            <input id="stopSearchInput" type="text" placeholder="Ej: Terminal Río Branco, Lago Merín, Aceguá, Melo..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
-            <button id="btnClearStopSearch" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">Limpiar</button>
+            <input id="stopSearchInput" type="text" placeholder="Ej: Bvar. Francisco Mata, Melo / Virrey Arredondo, Río Branco..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button id="btnSearchAddress" class="px-3 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl transition shrink-0">Buscar</button>
+            <button id="btnClearStopSearch" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0">Limpiar</button>
           </div>
+          <p class="text-[10px] text-slate-400">Tip: mientras escribís filtra paradas registradas; tocá <strong>Buscar</strong> o presioná Enter para ubicar cualquier dirección real del mapa.</p>
         </div>
 
+        <!-- Resultados de búsqueda de direcciones reales (Nominatim / OSM) -->
+        <div id="addressSearchStatus" class="hidden text-xs text-slate-600 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2"></div>
+        <div id="addressSearchResults" class="hidden space-y-2"></div>
+
+        <!-- Planificador puerta a puerta (Ómnibus + caminata punteada) -->
+        <div id="doorToDoorPlanCard" class="hidden bg-white border-2 border-rose-200 rounded-2xl p-4 shadow-sm space-y-3"></div>
+
+        <div class="flex items-center justify-between pt-1">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Paradas registradas cercanas</h3>
+        </div>
         <div id="stopsDirectoryList" class="space-y-3"></div>
       </section>
 
@@ -320,7 +381,10 @@
           <span id="adminRoleBadge" class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Empresa &amp; Administrador</span>
           <h3 id="adminModalHeading" class="text-base font-bold text-slate-900 mt-1">Gestión de Empresas, Ómnibus y Horarios</h3>
         </div>
-        <button id="closeModalAdmin" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+        <div class="flex items-center gap-2">
+          <a href="https://stivennicolas1234567890-jpg.github.io/Cerro-Largo-Bus/empresa.html" class="text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white transition">Abrir Portal Empresa</a>
+          <button id="closeModalAdmin" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+        </div>
       </div>
 
       <!-- Sección Admin 1: Empresas -->
@@ -354,6 +418,16 @@
         </div>
         <div id="newRouteForm" class="hidden bg-white border border-emerald-200 rounded-xl p-3 space-y-2">
           <select id="newRouteCompany" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="newRouteType" class="w-full px-2 py-1.5 text-xs border border-emerald-300 rounded-lg bg-emerald-50 font-semibold text-emerald-900">
+              <option value="interdepartamental">Interdepartamental (Ruta)</option>
+              <option value="urbano">Local / Urbano (Ciudad)</option>
+            </select>
+            <input id="newRouteCustomName" type="text" placeholder="Nombre opcional (ej: Línea 1 Centro - Barrio)" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div id="urbanRouteHint" class="hidden text-[11px] bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg px-2.5 py-1.5">
+            Para armar un recorrido urbano con secuencia exacta de paradas barriales, podés crearlo acá o usar el constructor visual en <strong>Portal Empresa</strong>.
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select id="newRouteFrom" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
             <select id="newRouteTo" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
@@ -408,6 +482,54 @@
         <div id="exportCoordsBox" class="hidden space-y-1.5 pt-1">
           <label class="block text-[11px] font-semibold text-slate-700">Tus paradas y coordenadas guardadas (copiá y pegame este texto):</label>
           <textarea id="exportCoordsTextarea" rows="5" readonly class="w-full p-2 text-[10px] font-mono bg-white border border-sky-300 rounded-lg text-slate-800"></textarea>
+        </div>
+
+        <!-- Panel: Modificar paradas ya creadas -->
+        <div class="mt-2 pt-2.5 border-t border-sky-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-sky-950">✏️ Modificar parada ya creada</h4>
+            <span class="text-[10px] text-sky-700 font-semibold">Cambios en la nube</span>
+          </div>
+          <select id="adminEditStopSelect" class="w-full px-2.5 py-2 text-xs border border-sky-300 rounded-lg bg-white font-medium text-slate-800"></select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Nombre de la parada</label>
+              <input id="editStopName" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Localidad / Ciudad</label>
+              <input id="editStopTown" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Referencia / Dirección</label>
+              <input id="editStopRef" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Teléfono terminal</label>
+              <input id="editStopTel" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Latitud</label>
+                <input id="editStopLat" type="number" step="any" class="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Longitud</label>
+                <input id="editStopLng" type="number" step="any" class="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-300 rounded-lg bg-white" />
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1">
+            <button id="btnSaveEditedStop" type="button" class="py-2 px-2.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">
+              Guardar cambios
+            </button>
+            <button id="btnRelocateEditedStop" type="button" class="py-2 px-2.5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg transition">
+              Mover en el mapa
+            </button>
+            <button id="btnDeleteEditedStop" type="button" class="py-2 px-2.5 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition">
+              Eliminar parada
+            </button>
+          </div>
         </div>
       </div>
 
@@ -492,6 +614,26 @@
     </div>
   </div>
 
+  <!-- MODAL: Sugerencias y Reporte de Error (Pasajeros) -->
+  <div id="modalFeedback" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="feedbackBadge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 text-sky-800">Sugerencia</span>
+          <h3 id="feedbackTitle" class="text-base font-bold text-slate-900 mt-1">Enviar sugerencia</h3>
+        </div>
+        <button id="closeModalFeedback" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <p id="feedbackSubtitle" class="text-xs text-slate-500">Contanos cómo podemos mejorar CerroLargo Bus para los pasajeros.</p>
+      <textarea id="feedbackMessage" rows="4" placeholder="Escribí tu mensaje acá..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"></textarea>
+      <input id="feedbackContact" type="text" placeholder="Tu correo o WhatsApp (opcional)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelModalFeedback" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+        <button id="btnSendFeedback" class="px-4 py-2 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-xs">Enviar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[600] bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg"></div>
 
@@ -562,7 +704,8 @@
     }
 
     const DEFAULT_COMPANIES = [
-      { id: 'la_flotta', name: 'La Flotta', ownerEmail: '', color: '#0284c7' }
+      { id: 'la_flotta', name: 'La Flotta', ownerEmail: '', color: '#0284c7', authorizedToCreateBuses: true },
+      { id: 'empresa_prueba', name: 'Empresa de Prueba', ownerEmail: '', color: '#10b981', authorizedToCreateBuses: true }
     ];
     const DEFAULT_BUS_CATALOG = [
       { id: 'bus_14', code: 'Coche 14 • La Flotta', company: 'La Flotta', routeId: 'melo-rb' },
@@ -679,9 +822,13 @@
       currentUser: null,
       cloudConnected: false,
       realLiveBuses: [],
+      liveTripEvents: [],
       busDetourPaths: {},
       stopAlarm: { stopId: null, radiusKm: 10, triggered: false, audioCtx: null },
       userLocation: { lat: -32.5931, lng: -53.3788, accuracy: null, label: 'Río Branco (Centro)' },
+      targetAddress: null,
+      doorToDoorPlan: null,
+      walkPaths: { toOrigin: null, fromDest: null },
       followUser: false,
       geoWatchId: null,
       selectedBusId: null,
@@ -1212,12 +1359,13 @@
 
       const armedId = state.stopAlarm.stopId;
       const isThisArmed = armedId && armedId === state.selectedStopId;
+      const radLabel = state.stopAlarm.radiusKm < 1 ? `${Math.round(state.stopAlarm.radiusKm * 1000)} m` : `${state.stopAlarm.radiusKm} km`;
       if (isThisArmed) {
         btn.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-emerald-400 bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5 shadow-xs';
-        lbl.textContent = 'Alarma activa (10 km)';
+        lbl.textContent = `Activa (${radLabel})`;
       } else {
         btn.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shadow-xs';
-        lbl.textContent = 'Avisarme a 10 km';
+        lbl.textContent = `Avisarme (${radLabel})`;
       }
 
       if (armedId) {
@@ -1301,7 +1449,7 @@
       state.stopAlarm.stopId = stopId;
       state.stopAlarm.triggered = false;
       renderAlarmUI();
-      showToast(`Campanita activada para ${stop ? stop.name : 'esta parada'} (10 km)`);
+      const rLbl = state.stopAlarm.radiusKm < 1 ? `${Math.round(state.stopAlarm.radiusKm * 1000)} m` : `${state.stopAlarm.radiusKm} km`; showToast(`Campanita activada para ${stop ? stop.name : 'esta parada'} (${rLbl})`);
       checkStopAlarm();
     }
 
@@ -1322,10 +1470,15 @@
     map.on('dragstart', () => { state.followUser = false; });
     map.fitBounds(STOPS.map(st => [st.lat, st.lng]), { padding: [38, 38] });
 
-    const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri',
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
+
+    const esriStreetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 19
+    });
 
     const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri',
@@ -1337,23 +1490,32 @@
       opacity: 0.85
     });
 
-    let isSatellite = false;
-    document.getElementById('btnToggleSatellite').addEventListener('click', () => {
-      isSatellite = !isSatellite;
-      if (isSatellite) {
-        map.removeLayer(streetLayer);
+    function setMapStyle(style) {
+      [osmLayer, esriStreetLayer, satLayer, labelsLayer].forEach(l => {
+        if (map.hasLayer(l)) map.removeLayer(l);
+      });
+      if (style === 'osm') {
+        osmLayer.addTo(map);
+      } else if (style === 'esri') {
+        esriStreetLayer.addTo(map);
+      } else if (style === 'sat') {
         satLayer.addTo(map);
         labelsLayer.addTo(map);
-        document.getElementById('satLabel').textContent = 'Vista Calles';
-      } else {
-        map.removeLayer(satLayer);
-        map.removeLayer(labelsLayer);
-        streetLayer.addTo(map);
-        document.getElementById('satLabel').textContent = 'Vista Satélite';
       }
+      document.querySelectorAll('.map-style-btn').forEach(btn => {
+        const active = btn.getAttribute('data-map-style') === style;
+        btn.className = active
+          ? 'map-style-btn px-2.5 py-1 rounded-lg bg-sky-600 text-white shadow-xs transition'
+          : 'map-style-btn px-2.5 py-1 rounded-lg text-slate-700 hover:bg-slate-100 transition';
+      });
+    }
+
+    document.querySelectorAll('.map-style-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMapStyle(btn.getAttribute('data-map-style')));
     });
 
     const routeLayersGroup = L.layerGroup().addTo(map);
+    const doorToDoorLayerGroup = L.layerGroup().addTo(map);
     const stopMarkers = {};
     const busMarkers = {};
     let userMarker = null;
@@ -1461,6 +1623,10 @@
         });
         stopMarkers[stop.id] = marker;
       });
+
+      if (typeof renderDoorToDoorOnMap === 'function') {
+        renderDoorToDoorOnMap();
+      }
     }
 
     function selectRouteCorridor(routeId) {
@@ -2165,12 +2331,47 @@
     function renderCompaniesList() {
       const list = document.getElementById('adminCompaniesList');
       if (!list) return;
+      list.className = 'space-y-1.5 w-full';
       list.innerHTML = state.companies.map(c => `
-        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white border border-indigo-200 px-2.5 py-1 rounded-full text-slate-800">
-          <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color || '#0284c7'}"></span>
-          ${c.name}${c.ownerEmail ? ` <span class="text-slate-400 font-normal">(${c.ownerEmail})</span>` : ''}
-        </span>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-white border border-indigo-200 px-2.5 py-1.5 rounded-xl text-slate-800">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.color || '#0284c7'}"></span>
+            <strong class="truncate">${c.name}</strong>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Autorizada</span>
+          </div>
+          <div class="flex items-center gap-1.5 w-full sm:w-auto">
+            <input type="email" data-comp-email-input="${c.id}" value="${c.ownerEmail || ''}" placeholder="Sin Gmail asignado todavía" class="flex-1 sm:w-48 px-2 py-1 text-[11px] border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+            <button type="button" data-save-comp-email="${c.id}" class="px-2 py-1 text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shrink-0">Guardar / Cambiar</button>
+            ${c.ownerEmail ? `<button type="button" data-clear-comp-email="${c.id}" class="px-2 py-1 text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg shrink-0">Quitar</button>` : ''}
+          </div>
+        </div>
       `).join('');
+      list.querySelectorAll('[data-clear-comp-email]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-clear-comp-email');
+          const comp = state.companies.find(x => x.id === cid);
+          if (!comp) return;
+          comp.ownerEmail = '';
+          saveCompanies(state.companies);
+          renderCompaniesList();
+      if (typeof renderEditStopDropdown === 'function') renderEditStopDropdown();
+          showToast(`Se quitó el Gmail asignado a ${comp.name}`);
+        });
+      });
+      list.querySelectorAll('[data-save-comp-email]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-save-comp-email');
+          const inp = list.querySelector(`[data-comp-email-input="${cid}"]`);
+          const val = (inp ? inp.value : '').trim().toLowerCase();
+          const comp = state.companies.find(x => x.id === cid);
+          if (!comp) return;
+          comp.ownerEmail = val;
+          comp.authorizedToCreateBuses = true;
+          saveCompanies(state.companies);
+          renderCompaniesList();
+          showToast(val ? `Gmail asignado a ${comp.name}: ${val}` : `Gmail quitado de ${comp.name}`);
+        });
+      });
     }
 
     function renderBusCatalogList() {
@@ -2294,8 +2495,18 @@
     document.getElementById('lineDayFilter').addEventListener('change', renderLinesTab);
     document.getElementById('lineCompanyFilter').addEventListener('change', renderLinesTab);
     document.getElementById('stopSearchInput').addEventListener('input', renderStopsTab);
+    document.getElementById('stopSearchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchRealAddress(document.getElementById('stopSearchInput').value.trim());
+      }
+    });
+    document.getElementById('btnSearchAddress').addEventListener('click', () => {
+      searchRealAddress(document.getElementById('stopSearchInput').value.trim());
+    });
     document.getElementById('btnClearStopSearch').addEventListener('click', () => {
       document.getElementById('stopSearchInput').value = '';
+      clearDoorToDoorDestination();
       renderStopsTab();
     });
 
@@ -2518,9 +2729,23 @@
           updateGpsStatusBadge();
           updateBusMarkers();
           updateBusDetourRoutes();
+          renderLiveIncidentsBanner();
           refreshAllViews();
           checkStopAlarm();
         }, err => console.warn('Firestore buses_live listener:', err));
+
+        fbDb.collection('trip_events').orderBy('updatedMs', 'desc').limit(30).onSnapshot(snap => {
+          const evs = [];
+          const todayStr = getTodayDateStr();
+          snap.forEach(d => {
+            const data = d.data();
+            if (data && data.scheduledDate === todayStr && ['retrasado', 'cancelado', 'interrumpido'].includes(data.status)) {
+              evs.push({ id: d.id, ...data });
+            }
+          });
+          state.liveTripEvents = evs;
+          renderLiveIncidentsBanner();
+        }, err => console.warn('Firestore trip_events listener:', err));
       } catch (e) {
         setCloudBadge(false, 'Modo local');
       }
@@ -2653,6 +2878,23 @@
         await loadAllRealRoads();
         return;
       }
+      if (state.pickMode && state.pickMode.startsWith('edit_stop:')) {
+        const stopId = state.pickMode.replace('edit_stop:', '');
+        const target = STOPS.find(s => s.id === stopId);
+        if (target) {
+          target.lat = Number(e.latlng.lat.toFixed(6));
+          target.lng = Number(e.latlng.lng.toFixed(6));
+          Object.keys(state.roadCache || {}).forEach(k => delete state.roadCache[k]);
+          saveRoadCache();
+          saveStops(STOPS);
+          refreshAllViews();
+          if (typeof populateEditStopForm === 'function') populateEditStopForm(stopId);
+          showToast(`Ubicación actualizada para "${target.name}"`);
+        }
+        exitPickMode();
+        return;
+      }
+
       if (state.pickMode === 'new') {
         state.pendingLatLng = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
         exitPickMode();
@@ -2726,7 +2968,7 @@
         showToast('Esa empresa ya existe');
         return;
       }
-      state.companies.push({ id: 'comp_' + Date.now(), name, ownerEmail, color });
+      state.companies.push({ id: 'comp_' + Date.now(), name, ownerEmail, color, authorizedToCreateBuses: true });
       saveCompanies(state.companies);
       document.getElementById('newCompanyName').value = '';
       document.getElementById('newCompanyEmail').value = '';
@@ -2752,12 +2994,15 @@
       const fromS = getStopById(from);
       const toS = getStopById(to);
       const compObj = state.companies.find(c => c.name === company);
+      const routeType = (document.getElementById('newRouteType') && document.getElementById('newRouteType').value) || 'interdepartamental';
+      const customName = (document.getElementById('newRouteCustomName') && document.getElementById('newRouteCustomName').value.trim()) || '';
       const newRoute = {
-        id: 'rt_' + Date.now(),
+        id: (routeType === 'urbano' ? 'urb_' : 'rt_') + Date.now(),
         company,
         from,
         to,
-        name: `${fromS ? fromS.town : from} - ${toS ? toS.town : to}`,
+        routeType,
+        name: customName || `${fromS ? fromS.town : from} - ${toS ? toS.town : to}`,
         color: (compObj && compObj.color) ? compObj.color : '#7c3aed',
         times: [{ time: timeVal, days: daysVal }]
       };
@@ -2867,6 +3112,798 @@
         }
       }
     }, 1000);
+
+    // ==============================
+    // 10. INCIDENCIAS EN TIEMPO REAL, RADIO DE ALARMA Y FEEDBACK (v4.7)
+    // ==============================
+    function getTodayDateStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const REASON_LABELS = {
+      cancelacion_viaje: 'Viaje cancelado',
+      rotura_vehiculo: 'Rotura del vehículo',
+      accidente: 'Accidente en ruta',
+      transito: 'Tránsito / demora operativa',
+      corte_ruta: 'Corte o emergencia en ruta',
+      otro: 'Incidente operativo'
+    };
+
+    function renderLiveIncidentsBanner() {
+      const banner = document.getElementById('liveIncidentsBanner');
+      if (!banner) return;
+
+      const items = [];
+      (state.realLiveBuses || []).forEach(b => {
+        if (b.tripStatus === 'interrumpido' || b.tripStatus === 'retrasado' || b.tripStatus === 'cancelado') {
+          const r = state.routes.find(rt => rt.id === b.routeId);
+          items.push({
+            key: 'live_' + b.id,
+            status: b.tripStatus,
+            title: `${b.code || 'Coche'} • ${r ? r.name : (b.routeName || 'Recorrido')}`,
+            reason: REASON_LABELS[b.incidentReason] || (b.tripStatus === 'retrasado' ? 'Retraso en curso' : 'Servicio afectado'),
+            detail: b.incidentDetail || '',
+            resumeMin: b.estimatedResumeMin || null,
+            delayMin: b.delayMinutes || null
+          });
+        }
+      });
+      (state.liveTripEvents || []).forEach(ev => {
+        const dup = items.some(it => ev.busCode && it.title.includes(ev.busCode) && it.status === ev.status);
+        if (dup) return;
+        items.push({
+          key: 'ev_' + ev.id,
+          status: ev.status,
+          title: `${ev.busCode || 'Unidad'} • ${ev.routeName || ev.routeId || 'Línea'}${ev.scheduledTime ? ` (${ev.scheduledTime} hs)` : ''}`,
+          reason: REASON_LABELS[ev.reason] || ev.status,
+          detail: ev.reasonDetail || '',
+          resumeMin: ev.estimatedResumeMin || null,
+          delayMin: ev.delayMinutes || null
+        });
+      });
+
+      if (items.length === 0) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+
+      banner.classList.remove('hidden');
+      banner.innerHTML = items.slice(0, 4).map(it => {
+        const isCancel = it.status === 'cancelado';
+        const isInterrupt = it.status === 'interrumpido';
+        const cls = isCancel
+          ? 'bg-rose-100 border-rose-300 text-rose-950'
+          : (isInterrupt ? 'bg-orange-100 border-orange-300 text-orange-950' : 'bg-amber-100 border-amber-300 text-amber-950');
+        const badgeText = isCancel ? 'CANCELADO' : (isInterrupt ? 'INTERRUMPIDO' : 'RETRASADO');
+        const extra = it.resumeMin
+          ? `Reanudación est.: ${it.resumeMin} min.`
+          : (it.delayMin ? `Demora est.: ${it.delayMin} min.` : '');
+        return `
+          <div class="rounded-xl border px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-1 ${cls}">
+            <div class="min-w-0">
+              <strong class="font-extrabold mr-1.5">[${badgeText}]</strong>
+              <span class="font-semibold">${it.title}</span> — ${it.reason}${it.detail ? `: ${it.detail}` : ''}
+            </div>
+            ${extra ? `<span class="font-bold shrink-0">${extra}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    const alarmRadiusSel = document.getElementById('alarmRadiusSelect');
+    if (alarmRadiusSel) {
+      alarmRadiusSel.addEventListener('change', (e) => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v) && v > 0) {
+          state.stopAlarm.radiusKm = v;
+          state.stopAlarm.triggered = false;
+          renderAlarmUI();
+          if (state.stopAlarm.stopId) checkStopAlarm();
+        }
+      });
+    }
+
+    const newRouteTypeSel = document.getElementById('newRouteType');
+    if (newRouteTypeSel) {
+      newRouteTypeSel.addEventListener('change', (e) => {
+        const hint = document.getElementById('urbanRouteHint');
+        if (hint) hint.classList.toggle('hidden', e.target.value !== 'urbano');
+      });
+    }
+
+    // Passenger Suggestions & Error Reports Modal
+    let activeFeedbackType = 'sugerencia';
+    function openFeedbackModal(type) {
+      activeFeedbackType = type;
+      const isErr = type === 'error';
+      document.getElementById('feedbackBadge').textContent = isErr ? 'Reporte de error' : 'Sugerencia';
+      document.getElementById('feedbackBadge').className = isErr
+        ? 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-100 text-rose-800'
+        : 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 text-sky-800';
+      document.getElementById('feedbackTitle').textContent = isErr ? 'Reportar un problema' : 'Enviar una sugerencia';
+      document.getElementById('feedbackSubtitle').textContent = isErr
+        ? 'Describí qué error encontraste (ej: horario equivocado, mapa, alarma o botón que no responde).'
+        : 'Contanos qué idea o mejora te gustaría ver en CerroLargo Bus.';
+      document.getElementById('feedbackMessage').value = '';
+      document.getElementById('feedbackContact').value = (state.currentUser && state.currentUser.email) ? state.currentUser.email : '';
+      document.getElementById('btnSendFeedback').className = isErr
+        ? 'px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-xs'
+        : 'px-4 py-2 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-xs';
+      document.getElementById('modalFeedback').classList.remove('hidden');
+    }
+    function closeFeedbackModal() {
+      document.getElementById('modalFeedback').classList.add('hidden');
+    }
+
+    document.getElementById('btnPassengerSuggest').addEventListener('click', () => openFeedbackModal('sugerencia'));
+    document.getElementById('btnPassengerReportError').addEventListener('click', () => openFeedbackModal('error'));
+    document.getElementById('closeModalFeedback').addEventListener('click', closeFeedbackModal);
+    document.getElementById('cancelModalFeedback').addEventListener('click', closeFeedbackModal);
+    document.getElementById('btnSendFeedback').addEventListener('click', async () => {
+      const msg = document.getElementById('feedbackMessage').value.trim();
+      const contact = document.getElementById('feedbackContact').value.trim();
+      if (msg.length < 5) {
+        showToast('Escribí un mensaje un poco más detallado');
+        return;
+      }
+      const payload = {
+        type: activeFeedbackType,
+        source: 'pasajero',
+        message: msg,
+        userEmail: (state.currentUser && state.currentUser.email) || contact || '',
+        userName: (state.currentUser && state.currentUser.displayName) || 'Pasajero',
+        stopId: state.selectedStopId || '',
+        deviceInfo: navigator.userAgent.slice(0, 140),
+        createdMs: Date.now()
+      };
+      try {
+        const localArr = JSON.parse(localStorage.getItem('clb_feedback_local') || '[]');
+        localArr.unshift(payload);
+        localStorage.setItem('clb_feedback_local', JSON.stringify(localArr.slice(0, 50)));
+      } catch (e) {}
+      if (fbDb) {
+        try {
+          await fbDb.collection('feedback_reports').add({
+            ...payload,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (err) {
+          console.warn('No se pudo subir feedback a Firebase:', err);
+        }
+      }
+      closeFeedbackModal();
+      showToast(activeFeedbackType === 'error' ? '¡Gracias! Tu reporte de error fue registrado' : '¡Gracias por tu sugerencia!');
+    });
+
+    // ==============================
+    // 11. BÚSQUEDA DE DIRECCIONES REALES Y RUTA MULTIMODAL A PIE (v4.8)
+    // ==============================
+    function estimateWalkMinutes(distKm) {
+      return Math.max(1, Math.round((distKm * 1000) / 78));
+    }
+
+    function formatWalkDistance(distKm) {
+      const m = Math.round(distKm * 1000);
+      return m < 1000 ? `${m} m` : `${distKm.toFixed(2)} km`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    async function fetchWalkingPath(lat1, lng1, lat2, lng2) {
+      const fallbackDistKm = haversineKm(lat1, lng1, lat2, lng2) * 1.18;
+      const fallback = {
+        coords: [[lat1, lng1], [lat2, lng2]],
+        distKm: fallbackDistKm,
+        minutes: estimateWalkMinutes(fallbackDistKm),
+        isFallback: true
+      };
+      if (haversineKm(lat1, lng1, lat2, lng2) < 0.03) return fallback;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5500);
+        const url = `https://router.project-osrm.org/route/v1/foot/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!resp.ok) return fallback;
+        const data = await resp.json();
+        if (data.routes && data.routes.length > 0) {
+          const r = data.routes[0];
+          const coords = r.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+          const distKm = (r.distance || 0) / 1000;
+          return {
+            coords,
+            distKm,
+            minutes: estimateWalkMinutes(distKm),
+            isFallback: false
+          };
+        }
+      } catch (e) {
+        // Fallback a línea recta punteada si OSRM no responde
+      }
+      return fallback;
+    }
+
+    function findClosestStopTo(lat, lng) {
+      if (!STOPS.length) return null;
+      return STOPS.map(s => ({
+        stop: s,
+        distKm: haversineKm(lat, lng, s.lat, s.lng)
+      })).sort((a, b) => a.distKm - b.distKm)[0];
+    }
+
+    function findBestBusOptions(originStop, destStop) {
+      if (!originStop || !destStop) return [];
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const dayType = (now.getDay() === 0 || now.getDay() === 6) ? 'SD' : 'LV';
+
+      const nextDepForRoute = (route) => {
+        const times = (route.times || [])
+          .filter(t => runsOnDayType(t.days, dayType))
+          .map(t => ({ ...t, min: timeToMin(t.t) }))
+          .sort((a, b) => a.min - b.min);
+        const upcoming = times.find(t => t.min >= nowMin);
+        if (upcoming) {
+          return { timeStr: upcoming.t, waitMin: upcoming.min - nowMin, tomorrow: false };
+        }
+        if (times.length > 0) {
+          return { timeStr: times[0].t, waitMin: (1440 - nowMin) + times[0].min, tomorrow: true };
+        }
+        return null;
+      };
+
+      // 1. Rutas directas originStop -> destStop
+      const direct = state.routes
+        .filter(r => r.from === originStop.id && r.to === destStop.id)
+        .map(r => ({
+          type: 'direct',
+          routes: [r],
+          next: nextDepForRoute(r),
+          estMin: estimateLegMinutes(originStop.id, destStop.id)
+        }));
+
+      if (direct.length > 0) {
+        return direct.sort((a, b) => (a.next?.waitMin ?? 9999) - (b.next?.waitMin ?? 9999)).slice(0, 4);
+      }
+
+      // 2. Misma parada de origen y destino (caminata directa)
+      if (originStop.id === destStop.id) return [];
+
+      // 3. Trasbordo de 1 etapa (originStop -> hub -> destStop)
+      const transfers = [];
+      state.routes.filter(r1 => r1.from === originStop.id).forEach(r1 => {
+        const hub = getStopById(r1.to);
+        if (!hub || hub.id === destStop.id) return;
+        state.routes.filter(r2 => r2.from === hub.id && r2.to === destStop.id).forEach(r2 => {
+          transfers.push({
+            type: 'transfer',
+            hub,
+            routes: [r1, r2],
+            next: nextDepForRoute(r1),
+            estMin: estimateLegMinutes(originStop.id, hub.id) + estimateLegMinutes(hub.id, destStop.id) + 10
+          });
+        });
+      });
+
+      if (transfers.length > 0) {
+        return transfers.sort((a, b) => (a.next?.waitMin ?? 9999) - (b.next?.waitMin ?? 9999)).slice(0, 3);
+      }
+
+      // 4. Alternativa: cualquier ómnibus que llegue a destStop
+      return getRoutesPassingStop(destStop).slice(0, 3).map(info => ({
+        type: 'passing',
+        routes: [info.route],
+        next: nextDepForRoute(info.route),
+        estMin: null
+      }));
+    }
+
+    function clearDoorToDoorDestination() {
+      state.targetAddress = null;
+      state.doorToDoorPlan = null;
+      state.walkPaths = { toOrigin: null, fromDest: null };
+      const statusEl = document.getElementById('addressSearchStatus');
+      const resEl = document.getElementById('addressSearchResults');
+      const cardEl = document.getElementById('doorToDoorPlanCard');
+      if (statusEl) statusEl.classList.add('hidden');
+      if (resEl) { resEl.innerHTML = ''; resEl.classList.add('hidden'); }
+      if (cardEl) { cardEl.innerHTML = ''; cardEl.classList.add('hidden'); }
+      doorToDoorLayerGroup.clearLayers();
+    }
+
+    function renderDoorToDoorOnMap() {
+      doorToDoorLayerGroup.clearLayers();
+      const target = state.targetAddress;
+      const plan = state.doorToDoorPlan;
+      if (!target || !plan) return;
+
+      // Tramo 1: Caminata punteada desde tu ubicación actual hasta la parada más cercana
+      if (state.walkPaths.toOrigin && plan.originStop && state.walkPaths.toOrigin.distKm > 0.03) {
+        const w1 = state.walkPaths.toOrigin;
+        L.polyline(w1.coords, {
+          color: '#059669',
+          weight: 4.5,
+          opacity: 0.9,
+          dashArray: '5, 8',
+          lineCap: 'round'
+        }).bindTooltip(`🚶 ${formatWalkDistance(w1.distKm)} (~${w1.minutes} min a pie hasta la parada)`, { sticky: true })
+          .addTo(doorToDoorLayerGroup);
+      }
+
+      // Tramo 2: Recorrido en ómnibus desde parada de subida hasta parada de bajada
+      if (plan.bestOption && plan.bestOption.routes && plan.bestOption.routes.length > 0) {
+        plan.bestOption.routes.forEach((r, idx) => {
+          const coords = getRoutePathCoords(r.from, r.to);
+          if (coords.length > 1) {
+            L.polyline(coords, {
+              color: idx === 0 ? '#0284c7' : '#7c3aed',
+              weight: 6,
+              opacity: 0.92
+            }).bindTooltip(`🚌 ${r.name} (${r.company})`, { sticky: true })
+              .addTo(doorToDoorLayerGroup);
+          }
+        });
+      }
+
+      // Tramo 3: Caminata punteada desde la parada de bajada hasta la dirección destino
+      if (state.walkPaths.fromDest && plan.destStop) {
+        const w2 = state.walkPaths.fromDest;
+        L.polyline(w2.coords, {
+          color: '#e11d48',
+          weight: 5,
+          opacity: 0.95,
+          dashArray: '6, 8',
+          lineCap: 'round'
+        }).bindTooltip(`🚶 ${formatWalkDistance(w2.distKm)} (~${w2.minutes} min a pie al destino)`, { sticky: true })
+          .addTo(doorToDoorLayerGroup);
+      }
+
+      // Pin de la dirección destino
+      const destIcon = L.divIcon({
+        className: '',
+        html: `<div class="flex flex-col items-center">
+          <div class="px-2 py-0.5 rounded-md text-[10px] font-bold shadow bg-rose-600 text-white whitespace-nowrap mb-0.5 max-w-[160px] truncate">${escapeHtml(target.shortName || 'Destino')}</div>
+          <div class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white shadow ring-4 ring-rose-300/60"></div>
+        </div>`,
+        iconSize: [140, 38],
+        iconAnchor: [70, 32]
+      });
+
+      L.marker([target.lat, target.lng], { icon: destIcon })
+        .bindPopup(`<div class="text-xs space-y-1">
+          <div class="font-bold text-rose-700">📍 Dirección destino</div>
+          <div class="text-slate-700">${escapeHtml(target.label)}</div>
+          ${state.walkPaths.fromDest ? `<div class="text-[11px] font-semibold text-slate-800">A pie desde ${escapeHtml(plan.destStop.stop.name)}: ${formatWalkDistance(state.walkPaths.fromDest.distKm)} (~${state.walkPaths.fromDest.minutes} min)</div>` : ''}
+        </div>`, { offset: [0, -18] })
+        .addTo(doorToDoorLayerGroup);
+    }
+
+    function fitMapToDoorToDoor() {
+      const pts = [];
+      if (state.userLocation) pts.push([state.userLocation.lat, state.userLocation.lng]);
+      if (state.targetAddress) pts.push([state.targetAddress.lat, state.targetAddress.lng]);
+      if (state.doorToDoorPlan?.originStop?.stop) {
+        const s = state.doorToDoorPlan.originStop.stop;
+        pts.push([s.lat, s.lng]);
+      }
+      if (state.doorToDoorPlan?.destStop?.stop) {
+        const s = state.doorToDoorPlan.destStop.stop;
+        pts.push([s.lat, s.lng]);
+      }
+      if (pts.length >= 2) {
+        map.fitBounds(pts, { padding: [45, 45], maxZoom: 16 });
+      } else if (pts.length === 1) {
+        map.setView(pts[0], 15);
+      }
+    }
+
+    function renderDoorToDoorCard() {
+      const cardEl = document.getElementById('doorToDoorPlanCard');
+      if (!state.targetAddress || !state.doorToDoorPlan) {
+        cardEl.classList.add('hidden');
+        return;
+      }
+      const target = state.targetAddress;
+      const { originStop, destStop, options, isSameStop } = state.doorToDoorPlan;
+      const w1 = state.walkPaths.toOrigin;
+      const w2 = state.walkPaths.fromDest;
+
+      let routesHtml = '';
+      if (isSameStop) {
+        const directWalkKm = haversineKm(state.userLocation.lat, state.userLocation.lng, target.lat, target.lng) * 1.18;
+        routesHtml = `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+          Ya estás en la misma zona de <strong>${escapeHtml(destStop.stop.town)}</strong>. No necesitás tomar ómnibus interdepartamental: estás a unos <strong>${formatWalkDistance(directWalkKm)} (~${estimateWalkMinutes(directWalkKm)} min a pie)</strong>.
+        </div>`;
+      } else if (options.length === 0) {
+        routesHtml = `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          No hay un recorrido directo cargado entre <strong>${escapeHtml(originStop.stop.town)}</strong> y <strong>${escapeHtml(destStop.stop.town)}</strong>. Mostramos en el mapa la parada más cercana al destino y la caminata punteada.
+        </div>`;
+      } else {
+        routesHtml = options.map(opt => {
+          const title = opt.type === 'direct'
+            ? opt.routes[0].name
+            : opt.type === 'transfer'
+              ? `${opt.routes[0].name} → trasbordo en ${opt.hub.town} → ${opt.routes[1].name}`
+              : `${opt.routes[0].name} (pasa por destino)`;
+          const companyLabel = opt.routes.map(r => r.company).filter((v, i, a) => a.indexOf(v) === i).join(' + ');
+          const nextBadge = opt.next
+            ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${opt.next.tomorrow ? 'bg-slate-100 text-slate-700' : 'bg-sky-100 text-sky-800'}">Próx: ${opt.next.timeStr} hs ${opt.next.tomorrow ? '(mañana)' : `(en ${formatWait(opt.next.waitMin)})`}</span>`
+            : `<span class="text-[11px] text-slate-500">Sin horarios hoy</span>`;
+          return `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs font-bold text-slate-900">${escapeHtml(title)}</div>
+              ${nextBadge}
+            </div>
+            <div class="text-[11px] text-slate-600">${escapeHtml(companyLabel)}${opt.estMin ? ` · ~${opt.estMin} min de viaje` : ''}</div>
+          </div>`;
+        }).join('');
+      }
+
+      cardEl.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Destino en el mapa</span>
+            <h3 class="font-bold text-sm text-slate-900 mt-1">${escapeHtml(target.shortName || target.label)}</h3>
+            <p class="text-[11px] text-slate-500 leading-snug">${escapeHtml(target.label)}</p>
+          </div>
+          <button id="btnClearTargetAddress" class="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg bg-slate-100">Quitar</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div class="text-[10px] font-bold text-emerald-700 uppercase">1. Caminata hasta parada</div>
+            <div class="font-bold text-slate-900">${escapeHtml(originStop.stop.name)}</div>
+            <div class="text-[11px] text-emerald-800 mt-0.5">${w1 ? `🚶 ${formatWalkDistance(w1.distKm)} · ~${w1.minutes} min a pie` : 'Calculando...'}</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+            <div class="text-[10px] font-bold text-rose-700 uppercase">2. Caminata tras bajar</div>
+            <div class="font-bold text-slate-900">${escapeHtml(destStop.stop.name)}</div>
+            <div class="text-[11px] text-rose-800 mt-0.5">${w2 ? `🚶 ${formatWalkDistance(w2.distKm)} · ~${w2.minutes} min a pie` : 'Calculando...'}</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-700">Ómnibus recomendados:</div>
+          ${routesHtml}
+        </div>
+
+        <button id="btnShowDoorToDoorMap" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow transition">
+          Ver recorrido y caminata punteada en mapa →
+        </button>
+      `;
+      cardEl.classList.remove('hidden');
+
+      document.getElementById('btnClearTargetAddress').addEventListener('click', clearDoorToDoorDestination);
+      document.getElementById('btnShowDoorToDoorMap').addEventListener('click', () => {
+        switchTab('mapa');
+        setTimeout(() => {
+          renderDoorToDoorOnMap();
+          fitMapToDoorToDoor();
+        }, 160);
+      });
+    }
+
+    async function selectGeocodedAddress(item) {
+      const lat = parseFloat(item.lat);
+      const lng = parseFloat(item.lon);
+      const shortName = (item.display_name || '').split(',').slice(0, 2).join(',').trim();
+
+      state.targetAddress = { lat, lng, label: item.display_name, shortName };
+
+      const originStop = findClosestStopTo(state.userLocation.lat, state.userLocation.lng);
+      const destStop = findClosestStopTo(lat, lng);
+      const isSameStop = originStop && destStop && originStop.stop.id === destStop.stop.id;
+      const options = findBestBusOptions(originStop?.stop, destStop?.stop);
+
+      state.doorToDoorPlan = {
+        originStop,
+        destStop,
+        isSameStop,
+        options,
+        bestOption: options[0] || null
+      };
+      state.walkPaths = { toOrigin: null, fromDest: null };
+
+      const resEl = document.getElementById('addressSearchResults');
+      const statusEl = document.getElementById('addressSearchStatus');
+      resEl.classList.add('hidden');
+      statusEl.textContent = 'Calculando ruta a pie desde y hacia las paradas más cercanas...';
+      statusEl.classList.remove('hidden');
+
+      renderDoorToDoorCard();
+
+      const [w1, w2] = await Promise.all([
+        originStop ? fetchWalkingPath(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) : Promise.resolve(null),
+        destStop ? fetchWalkingPath(destStop.stop.lat, destStop.stop.lng, lat, lng) : Promise.resolve(null)
+      ]);
+
+      state.walkPaths = { toOrigin: w1, fromDest: w2 };
+      statusEl.classList.add('hidden');
+      renderDoorToDoorCard();
+      renderDoorToDoorOnMap();
+      showToast('Ruta en ómnibus y tramos a pie calculados');
+    }
+
+    async function searchRealAddress(query) {
+      const statusEl = document.getElementById('addressSearchStatus');
+      const resEl = document.getElementById('addressSearchResults');
+      if (!query || query.length < 3) {
+        statusEl.textContent = 'Escribí al menos 3 letras (ej: "Francisco Mata, Melo" o "Virrey Arredondo, Río Branco").';
+        statusEl.classList.remove('hidden');
+        resEl.classList.add('hidden');
+        return;
+      }
+
+      statusEl.textContent = `Buscando "${query}" en Cerro Largo / Uruguay...`;
+      statusEl.classList.remove('hidden');
+      resEl.innerHTML = '';
+      resEl.classList.add('hidden');
+
+      try {
+        const headers = { 'Accept-Language': 'es' };
+        // Primero acotado al área de Cerro Largo
+        const urlBounded = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=uy&bounded=1&viewbox=-55.3,-31.6,-53.0,-33.2&q=${encodeURIComponent(query)}`;
+        let resp = await fetch(urlBounded, { headers });
+        let data = resp.ok ? await resp.json() : [];
+
+        // Si no hubo resultados, ampliar a todo Uruguay
+        if (!data || data.length === 0) {
+          const urlWide = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=uy&q=${encodeURIComponent(query)}`;
+          resp = await fetch(urlWide, { headers });
+          data = resp.ok ? await resp.json() : [];
+        }
+
+        if (!data || data.length === 0) {
+          statusEl.textContent = `No encontramos direcciones exactas para "${query}". Probá agregando la ciudad (ej: "Francisco Mata, Melo" o "Ruta 8, Melo").`;
+          return;
+        }
+
+        statusEl.textContent = `Seleccioná una dirección para calcular el ómnibus y el tramo a pie en línea punteada:`;
+        resEl.innerHTML = data.map((item, idx) => {
+          const shortTitle = (item.display_name || '').split(',').slice(0, 2).join(', ');
+          return `<button data-addr-idx="${idx}" class="btn-pick-address w-full text-left bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-xl p-3 shadow-xs transition flex items-start gap-2.5">
+            <span class="text-rose-600 text-base leading-none mt-0.5">📍</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(shortTitle)}</div>
+              <div class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(item.display_name)}</div>
+            </div>
+          </button>`;
+        }).join('');
+        resEl.classList.remove('hidden');
+
+        resEl.querySelectorAll('.btn-pick-address').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-addr-idx'), 10);
+            selectGeocodedAddress(data[idx]);
+          });
+        });
+      } catch (err) {
+        statusEl.textContent = 'No se pudo conectar al buscador de direcciones. Verificá tu conexión a internet e intentá de nuevo.';
+      }
+    }
+
+    // ==============================
+    // 12. EDITAR PARADAS YA CREADAS + PEDIR PARADA AL CHOFER (v4.9)
+    // ==============================
+    function renderEditStopDropdown(preferredId) {
+      const sel = document.getElementById('adminEditStopSelect');
+      if (!sel) return;
+      const keepId = preferredId || sel.value || (STOPS[0] && STOPS[0].id) || '';
+      sel.innerHTML = STOPS.map(s => `<option value="${s.id}">${s.name} (${s.town})</option>`).join('');
+      if (STOPS.some(s => s.id === keepId)) sel.value = keepId;
+      populateEditStopForm(sel.value);
+    }
+
+    function populateEditStopForm(stopId) {
+      const st = STOPS.find(s => s.id === stopId);
+      if (!st) return;
+      document.getElementById('editStopName').value = st.name || '';
+      document.getElementById('editStopTown').value = st.town || '';
+      document.getElementById('editStopRef').value = st.ref || '';
+      document.getElementById('editStopTel').value = st.tel || '';
+      document.getElementById('editStopLat').value = st.lat;
+      document.getElementById('editStopLng').value = st.lng;
+    }
+
+    const editStopSel = document.getElementById('adminEditStopSelect');
+    if (editStopSel) {
+      editStopSel.addEventListener('change', () => populateEditStopForm(editStopSel.value));
+      document.getElementById('btnSaveEditedStop').addEventListener('click', () => {
+        const stopId = editStopSel.value;
+        const st = STOPS.find(s => s.id === stopId);
+        if (!st) return;
+        const name = document.getElementById('editStopName').value.trim();
+        const town = document.getElementById('editStopTown').value.trim();
+        const ref = document.getElementById('editStopRef').value.trim();
+        const tel = document.getElementById('editStopTel').value.trim();
+        const lat = parseFloat(document.getElementById('editStopLat').value);
+        const lng = parseFloat(document.getElementById('editStopLng').value);
+        if (!name || !town || Number.isNaN(lat) || Number.isNaN(lng)) {
+          showToast('Completá nombre, localidad y coordenadas válidas');
+          return;
+        }
+        const moved = Math.abs(st.lat - lat) > 0.00001 || Math.abs(st.lng - lng) > 0.00001;
+        st.name = name;
+        st.town = town;
+        st.ref = ref || town;
+        st.tel = tel || '—';
+        st.lat = Number(lat.toFixed(6));
+        st.lng = Number(lng.toFixed(6));
+        if (moved) {
+          Object.keys(state.roadCache || {}).forEach(k => delete state.roadCache[k]);
+          saveRoadCache();
+        }
+        saveStops(STOPS);
+        renderEditStopDropdown(stopId);
+        renderStopsAndCorridors();
+        refreshAllViews();
+        showToast(`Parada "${st.name}" actualizada`);
+      });
+
+      document.getElementById('btnRelocateEditedStop').addEventListener('click', () => {
+        const stopId = editStopSel.value;
+        const st = STOPS.find(s => s.id === stopId);
+        if (!st) return;
+        document.getElementById('modalAdmin').classList.add('hidden');
+        switchTab('mapa');
+        enterPickMode(`edit_stop:${stopId}`, `Tocá en el mapa la nueva ubicación de "${st.name}"`);
+      });
+
+      let pendingDeleteStopId = null;
+      let pendingDeleteTimer = null;
+      const btnDelStop = document.getElementById('btnDeleteEditedStop');
+      btnDelStop.addEventListener('click', () => {
+        const stopId = editStopSel.value;
+        const st = STOPS.find(s => s.id === stopId);
+        if (!st) return;
+        if (STOPS.length <= 2) {
+          showToast('Debe haber al menos 2 paradas en el sistema');
+          return;
+        }
+        if (pendingDeleteStopId !== stopId) {
+          pendingDeleteStopId = stopId;
+          btnDelStop.textContent = '¿Confirmar borrar?';
+          btnDelStop.className = 'py-2 px-2.5 text-xs font-bold bg-rose-600 text-white rounded-lg transition';
+          clearTimeout(pendingDeleteTimer);
+          pendingDeleteTimer = setTimeout(() => {
+            pendingDeleteStopId = null;
+            btnDelStop.textContent = 'Eliminar parada';
+            btnDelStop.className = 'py-2 px-2.5 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition';
+          }, 5000);
+          return;
+        }
+        clearTimeout(pendingDeleteTimer);
+        pendingDeleteStopId = null;
+        btnDelStop.textContent = 'Eliminar parada';
+        btnDelStop.className = 'py-2 px-2.5 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition';
+        const idx = STOPS.findIndex(s => s.id === stopId);
+        if (idx >= 0) STOPS.splice(idx, 1);
+        saveStops(STOPS);
+        renderEditStopDropdown();
+        renderStopsAndCorridors();
+        refreshAllViews();
+        showToast(`Parada "${st.name}" eliminada`);
+      });
+    }
+
+    renderEditStopDropdown();
+
+    // --- Pedir parada al chofer (Firestore stop_requests) ---
+    let activeStopRequestId = null;
+    let activeStopRequestUnsub = null;
+    let activeStopRequestStopId = null;
+
+    function updateStopRequestUI() {
+      const banner = document.getElementById('activeStopRequestBanner');
+      const titleEl = document.getElementById('activeStopRequestTitle');
+      const btnLbl = document.getElementById('btnRequestStopLabel');
+      const btn = document.getElementById('btnRequestStop');
+      if (!banner || !btn) return;
+      if (activeStopRequestId && activeStopRequestStopId) {
+        const st = getStopById(activeStopRequestStopId);
+        banner.classList.remove('hidden');
+        titleEl.textContent = `Parada solicitada: ${st ? st.name : 'Parada'}`;
+        btnLbl.textContent = 'Solicitada';
+        btn.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-rose-500 bg-rose-600 text-white transition flex items-center gap-1 shadow-xs';
+      } else {
+        banner.classList.add('hidden');
+        btnLbl.textContent = 'Pedir parada';
+        btn.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 transition flex items-center gap-1 shadow-xs';
+      }
+    }
+
+    async function cancelActiveStopRequest(silent = false) {
+      if (activeStopRequestUnsub) {
+        activeStopRequestUnsub();
+        activeStopRequestUnsub = null;
+      }
+      const reqId = activeStopRequestId;
+      activeStopRequestId = null;
+      activeStopRequestStopId = null;
+      updateStopRequestUI();
+      if (reqId && fbDb) {
+        try {
+          await fbDb.collection('stop_requests').doc(reqId).set({ status: 'cancelled', updatedMs: Date.now() }, { merge: true });
+        } catch (e) {}
+      }
+      if (!silent) showToast('Solicitud de parada cancelada');
+    }
+
+    async function requestStopForDriver() {
+      const stop = getStopById(state.selectedStopId);
+      if (!stop) {
+        showToast('Primero tocá una parada en el mapa');
+        return;
+      }
+      if (activeStopRequestId && activeStopRequestStopId === stop.id) {
+        await cancelActiveStopRequest();
+        return;
+      }
+      if (activeStopRequestId) {
+        await cancelActiveStopRequest(true);
+      }
+
+      const selectedBus = state.selectedBusId ? getActiveBuses().find(b => b.id === state.selectedBusId) : null;
+      const payload = {
+        stopId: stop.id,
+        stopName: stop.name,
+        stopTown: stop.town,
+        stopLat: stop.lat,
+        stopLng: stop.lng,
+        busId: selectedBus ? selectedBus.id : '',
+        busCode: selectedBus ? (selectedBus.code || '') : '',
+        routeId: selectedBus ? (selectedBus.routeId || '') : (state.selectedRouteId || ''),
+        company: selectedBus ? (selectedBus.company || '') : '',
+        status: 'pending',
+        requesterName: (state.currentUser && state.currentUser.displayName) || 'Pasajero',
+        requesterEmail: (state.currentUser && state.currentUser.email) || '',
+        createdMs: Date.now()
+      };
+
+      activeStopRequestStopId = stop.id;
+      if (fbDb) {
+        try {
+          const ref = await fbDb.collection('stop_requests').add({
+            ...payload,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          activeStopRequestId = ref.id;
+          activeStopRequestUnsub = ref.onSnapshot((snap) => {
+            if (!snap.exists) return;
+            const d = snap.data() || {};
+            if (d.status === 'completed' || d.status === 'cancelled') {
+              if (activeStopRequestUnsub) {
+                activeStopRequestUnsub();
+                activeStopRequestUnsub = null;
+              }
+              activeStopRequestId = null;
+              activeStopRequestStopId = null;
+              updateStopRequestUI();
+              if (d.status === 'completed') showToast(`El ómnibus ya pasó por ${stop.name}`);
+            }
+          });
+          updateStopRequestUI();
+          showToast(`¡Aviso enviado al chofer para "${stop.name}"!`);
+          return;
+        } catch (err) {
+          console.warn('Error enviando stop_request:', err);
+        }
+      }
+      activeStopRequestId = 'local_' + Date.now();
+      updateStopRequestUI();
+      showToast(`Aviso registrado localmente para "${stop.name}"`);
+    }
+
+    const btnReqStop = document.getElementById('btnRequestStop');
+    if (btnReqStop) btnReqStop.addEventListener('click', requestStopForDriver);
+    const btnCancelReqStop = document.getElementById('btnCancelStopRequest');
+    if (btnCancelReqStop) btnCancelReqStop.addEventListener('click', () => cancelActiveStopRequest());
   </script>
 </body>
 </html>
