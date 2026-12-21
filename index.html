@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.12</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.13</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -95,7 +95,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
-        <span>Parada / Dir.</span>
+        <span>Paradas</span>
       </button>
     </nav>
 
@@ -169,10 +169,7 @@
               <span class="w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow"></span> Tu ubicación
             </div>
             <div class="flex items-center gap-1.5 font-medium text-slate-700">
-              <span class="w-3 h-3 rounded-full bg-rose-600 border-2 border-white shadow"></span> Dirección destino
-            </div>
-            <div class="flex items-center gap-1.5 font-medium text-slate-700">
-              <span class="w-4 border-t-2 border-dashed border-rose-500 inline-block"></span> Tramo a pie
+              <span class="w-4 border-t-2 border-dashed border-emerald-600 inline-block"></span> Camino a pie
             </div>
           </div>
         </div>
@@ -312,30 +309,27 @@
         <div id="linesContainer" class="space-y-3"></div>
       </section>
 
-      <!-- TAB 3: PARADA / DIRECCIÓN -->
+      <!-- TAB 3: PARADAS CERCANAS Y HORARIOS COMPLETOS -->
       <section id="tab-parada" class="hidden flex-1 p-4 space-y-4">
         <div class="space-y-2">
-          <h2 class="text-lg font-bold text-slate-900">Buscar por Parada o Dirección</h2>
-          <p class="text-xs text-slate-500">Escribí cualquier calle, esquina, comercio o localidad (como en Google Maps) para ver los ómnibus que van hacia ahí y la ruta a pie en línea punteada desde y hacia las paradas más cercanas.</p>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Paradas cercanas</h2>
+              <p class="text-xs text-slate-500">Ordenadas por cercanía a tu ubicación, con todos los ómnibus y horarios del día. Tocá una parada para verla en el mapa con el camino punteado a pie.</p>
+            </div>
+          </div>
           <div class="flex gap-2">
-            <input id="stopSearchInput" type="text" placeholder="Ej: Bvar. Francisco Mata, Melo / Virrey Arredondo, Río Branco..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
-            <button id="btnSearchAddress" class="px-3 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl transition shrink-0">Buscar</button>
+            <input id="stopSearchInput" type="text" placeholder="Filtrar por parada, localidad o referencia..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
             <button id="btnClearStopSearch" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0">Limpiar</button>
           </div>
-          <p class="text-[10px] text-slate-400">Tip: mientras escribís filtra paradas registradas; tocá <strong>Buscar</strong> o presioná Enter para ubicar cualquier dirección real del mapa.</p>
+          <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Próximo</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-white border border-slate-300"></span> Más tarde</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-200"></span> Ya pasó hoy</span>
+          </div>
         </div>
 
-        <!-- Resultados de búsqueda de direcciones reales (Nominatim / OSM) -->
-        <div id="addressSearchStatus" class="hidden text-xs text-slate-600 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2"></div>
-        <div id="addressSearchResults" class="hidden space-y-2"></div>
-
-        <!-- Planificador puerta a puerta (Ómnibus + caminata punteada) -->
-        <div id="doorToDoorPlanCard" class="hidden bg-white border-2 border-rose-200 rounded-2xl p-4 shadow-sm space-y-3"></div>
-
-        <div class="flex items-center justify-between pt-1">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Paradas registradas cercanas</h3>
-        </div>
-        <div id="stopsDirectoryList" class="space-y-3"></div>
+        <div id="stopsDirectoryList" class="space-y-3.5"></div>
       </section>
 
     </main>
@@ -1622,6 +1616,7 @@
         marker.bindPopup(buildStopPopupContent(stop), { offset: [0, -18] });
         marker.on('click', () => {
           selectStop(stop.id, false, true);
+          if (typeof drawWalkPathToStop === 'function') drawWalkPathToStop(stop.id, false);
         });
         stopMarkers[stop.id] = marker;
       });
@@ -2225,12 +2220,25 @@
     }
 
     // ==============================
-    // 7. PESTAÑA PARADA / DIRECCIÓN
+    // 7. PESTAÑA PARADAS CERCANAS Y HORARIOS DEL DÍA
     // ==============================
+    function shortDaysLabel(daysStr) {
+      const d = String(daysStr || '').toLowerCase();
+      if (d.includes('todos')) return 'Todos';
+      if (d.includes('sábado y domingo') || d.includes('sabado y domingo')) return 'S-D';
+      if (d.includes('lunes a sábado') || d.includes('lunes a sabado')) return 'L-S';
+      if (d.includes('lunes a viernes')) return 'L-V';
+      return '';
+    }
+
     function renderStopsTab() {
       const container = document.getElementById('stopsDirectoryList');
       const rawQ = document.getElementById('stopSearchInput').value.trim();
       const q = normalizeSearchText(rawQ);
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const todayType = (now.getDay() === 0 || now.getDay() === 6) ? 'SD' : 'LV';
 
       const enriched = STOPS.map(s => ({
         ...s,
@@ -2245,52 +2253,105 @@
 
       container.innerHTML = '';
       if (enriched.length === 0) {
-        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">No hay paradas que coincidan con "${q}".</div>`;
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">No hay paradas que coincidan con "${escapeHtml(rawQ)}".</div>`;
         return;
       }
 
-      enriched.forEach(stop => {
+      enriched.forEach((stop, stopIdx) => {
         const passing = getRoutesPassingStop(stop);
+        const distLabel = stop.distKm < 1
+          ? `a ${Math.round(stop.distKm * 1000)} m`
+          : `a ${stop.distKm.toFixed(1)} km`;
+        const walkMin = Math.max(1, Math.round((stop.distKm * 1.18 * 1000) / 78));
+        const walkChip = stop.distKm <= 3.5 ? `<span class="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">🚶 ~${walkMin} min</span>` : '';
 
         const card = document.createElement('div');
-        card.className = 'bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-2.5';
+        card.className = 'bg-white border border-slate-200 hover:border-sky-300 rounded-2xl overflow-hidden shadow-xs transition';
         card.innerHTML = `
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-sm text-slate-900">${stop.name}</h3>
-              <p class="text-xs text-slate-500">${stop.ref}</p>
+          <div data-stop-jump="${stop.id}" class="btn-jump-stop cursor-pointer p-3.5 bg-gradient-to-r from-sky-50/80 via-white to-white border-b border-slate-100 flex items-start justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${stopIdx === 0 && !q ? '<span class="text-[9px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded-full">Más cercana</span>' : ''}
+                <h3 class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(stop.name)}</h3>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">${escapeHtml(stop.ref || stop.town)}</p>
             </div>
-            <span class="text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-full shrink-0">
-              a ${stop.distKm.toFixed(1)} km
-            </span>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-200 px-2 py-0.5 rounded-full">${distLabel}</span>
+              ${walkChip}
+            </div>
           </div>
-          <div class="space-y-1.5">
-            ${passing.map(info => {
-              const allTimes = info.times.map(t => (info.isOrigin ? t.originTime : '~' + t.estTime) + ' hs').join(', ');
-              return `<div class="text-[11px] bg-slate-50 border border-slate-200 text-slate-800 px-2.5 py-1.5 rounded-lg">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-slate-900">${info.route.name}</span>
-                  <span class="text-[10px] font-semibold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded">${info.route.company}</span>
-                </div>
-                <div class="text-slate-600 mt-0.5">${allTimes || 'Sin horarios cargados'}</div>
-              </div>`;
-            }).join('')}
-          </div>
-          <div class="flex items-center justify-between pt-1">
-            <span class="text-[11px] text-slate-500">Tel. terminal: ${stop.tel}</span>
-            <button data-stop-jump="${stop.id}" class="btn-jump-stop text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg transition">
-              Abrir en Mapa
-            </button>
+
+          <div class="p-3.5 space-y-2.5">
+            ${passing.length === 0
+              ? '<div class="text-xs text-slate-400 italic">Sin líneas asignadas a esta parada.</div>'
+              : passing.map(info => {
+                  const sorted = [...(info.times || [])].sort((a, b) => {
+                    const ta = timeToMin(info.isOrigin ? a.originTime : a.estTime);
+                    const tb = timeToMin(info.isOrigin ? b.originTime : b.estTime);
+                    return ta - tb;
+                  });
+                  let nextFound = false;
+                  const chipsHtml = sorted.map(t => {
+                    const hhmm = info.isOrigin ? t.originTime : t.estTime;
+                    const tMin = timeToMin(hhmm);
+                    const runsToday = runsOnDayType(t.days, todayType);
+                    const isPast = runsToday && tMin < nowMin;
+                    const isNext = !nextFound && runsToday && tMin >= nowMin;
+                    if (isNext) nextFound = true;
+                    const dBadge = shortDaysLabel(t.days);
+                    const prefix = info.isOrigin ? '' : '~';
+
+                    if (isNext) {
+                      return `<span title="${escapeHtml(t.days || '')}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white shadow-xs">
+                        <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>${prefix}${hhmm}${dBadge && dBadge !== 'Todos' ? `<span class="text-[9px] font-semibold opacity-90"> ${dBadge}</span>` : ''}
+                      </span>`;
+                    }
+                    if (isPast) {
+                      return `<span title="${escapeHtml(t.days || '')} · Ya pasó hoy" class="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-400 border border-slate-200/70">
+                        ${prefix}${hhmm}${dBadge && dBadge !== 'Todos' ? `<span class="text-[9px]"> ${dBadge}</span>` : ''}
+                      </span>`;
+                    }
+                    return `<span title="${escapeHtml(t.days || '')}" class="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-800 border border-slate-200">
+                      ${prefix}${hhmm}${dBadge && dBadge !== 'Todos' ? `<span class="text-[9px] text-slate-400"> ${dBadge}</span>` : ''}
+                    </span>`;
+                  }).join('');
+
+                  return `<div class="bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(info.route.name)}</div>
+                        ${!info.isOrigin ? '<div class="text-[10px] text-slate-500">Paso estimado (~) por esta parada</div>' : ''}
+                      </div>
+                      <span class="text-[10px] font-bold text-sky-800 bg-sky-100/80 border border-sky-200 px-2 py-0.5 rounded-full shrink-0">${escapeHtml(info.route.company)}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${chipsHtml || '<span class="text-[11px] text-slate-400">Sin horarios cargados</span>'}
+                    </div>
+                  </div>`;
+                }).join('')
+            }
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-slate-500 truncate">Tel.: ${escapeHtml(stop.tel || '—')}</span>
+              <button type="button" data-stop-jump="${stop.id}" class="btn-jump-stop text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white px-3.5 py-2 rounded-xl shadow-xs transition shrink-0 flex items-center gap-1.5">
+                <span>🗺️</span>
+                <span>Ver en mapa y ruta a pie</span>
+              </button>
+            </div>
           </div>
         `;
         container.appendChild(card);
       });
 
-      container.querySelectorAll('.btn-jump-stop').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const stopId = btn.getAttribute('data-stop-jump');
+      container.querySelectorAll('.btn-jump-stop').forEach(el => {
+        el.addEventListener('click', () => {
+          const stopId = el.getAttribute('data-stop-jump');
           switchTab('mapa');
-          setTimeout(() => selectStop(stopId, true), 120);
+          setTimeout(() => {
+            selectStop(stopId, false);
+            drawWalkPathToStop(stopId, true);
+          }, 140);
         });
       });
     }
@@ -2497,18 +2558,8 @@
     document.getElementById('lineDayFilter').addEventListener('change', renderLinesTab);
     document.getElementById('lineCompanyFilter').addEventListener('change', renderLinesTab);
     document.getElementById('stopSearchInput').addEventListener('input', renderStopsTab);
-    document.getElementById('stopSearchInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        searchRealAddress(document.getElementById('stopSearchInput').value.trim());
-      }
-    });
-    document.getElementById('btnSearchAddress').addEventListener('click', () => {
-      searchRealAddress(document.getElementById('stopSearchInput').value.trim());
-    });
     document.getElementById('btnClearStopSearch').addEventListener('click', () => {
       document.getElementById('stopSearchInput').value = '';
-      clearDoorToDoorDestination();
       renderStopsTab();
     });
 
@@ -3280,7 +3331,7 @@
     });
 
     // ==============================
-    // 11. BÚSQUEDA DE DIRECCIONES REALES Y RUTA MULTIMODAL A PIE (v4.8)
+    // 11. CAMINO PUNTEADO A PIE DESDE TU UBICACIÓN HASTA LA PARADA (v4.13)
     // ==============================
     function estimateWalkMinutes(distKm) {
       return Math.max(1, Math.round((distKm * 1000) / 78));
@@ -3308,7 +3359,7 @@
       if (haversineKm(lat1, lng1, lat2, lng2) < 0.03) return fallback;
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5500);
+        const timer = setTimeout(() => controller.abort(), 5000);
         const url = `https://router.project-osrm.org/route/v1/foot/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
         const resp = await fetch(url, { signal: controller.signal });
         clearTimeout(timer);
@@ -3325,598 +3376,65 @@
             isFallback: false
           };
         }
-      } catch (e) {
-        // Fallback a línea recta punteada si OSRM no responde
-      }
+      } catch (e) {}
       return fallback;
     }
 
-    function findClosestStopTo(lat, lng) {
-      if (!STOPS.length) return null;
-      return STOPS.map(s => ({
-        stop: s,
-        distKm: haversineKm(lat, lng, s.lat, s.lng)
-      })).sort((a, b) => a.distKm - b.distKm)[0];
-    }
-
-    function findBestBusOptions(originStop, destStop) {
-      if (!originStop || !destStop) return [];
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-      const dayType = (now.getDay() === 0 || now.getDay() === 6) ? 'SD' : 'LV';
-
-      const nextDepForRoute = (route) => {
-        const times = (route.times || [])
-          .filter(t => runsOnDayType(t.days, dayType))
-          .map(t => ({ ...t, min: timeToMin(t.t) }))
-          .sort((a, b) => a.min - b.min);
-        const upcoming = times.find(t => t.min >= nowMin);
-        if (upcoming) {
-          return { timeStr: upcoming.t, waitMin: upcoming.min - nowMin, tomorrow: false };
-        }
-        if (times.length > 0) {
-          return { timeStr: times[0].t, waitMin: (1440 - nowMin) + times[0].min, tomorrow: true };
-        }
-        return null;
-      };
-
-      // 1. Rutas directas originStop -> destStop
-      const direct = state.routes
-        .filter(r => r.from === originStop.id && r.to === destStop.id)
-        .map(r => ({
-          type: 'direct',
-          routes: [r],
-          next: nextDepForRoute(r),
-          estMin: estimateLegMinutes(originStop.id, destStop.id)
-        }));
-
-      if (direct.length > 0) {
-        return direct.sort((a, b) => (a.next?.waitMin ?? 9999) - (b.next?.waitMin ?? 9999)).slice(0, 4);
-      }
-
-      // 2. Misma parada de origen y destino (caminata directa)
-      if (originStop.id === destStop.id) return [];
-
-      // 3. Trasbordo de 1 etapa (originStop -> hub -> destStop)
-      const transfers = [];
-      state.routes.filter(r1 => r1.from === originStop.id).forEach(r1 => {
-        const hub = getStopById(r1.to);
-        if (!hub || hub.id === destStop.id) return;
-        state.routes.filter(r2 => r2.from === hub.id && r2.to === destStop.id).forEach(r2 => {
-          transfers.push({
-            type: 'transfer',
-            hub,
-            routes: [r1, r2],
-            next: nextDepForRoute(r1),
-            estMin: estimateLegMinutes(originStop.id, hub.id) + estimateLegMinutes(hub.id, destStop.id) + 10
-          });
-        });
-      });
-
-      if (transfers.length > 0) {
-        return transfers.sort((a, b) => (a.next?.waitMin ?? 9999) - (b.next?.waitMin ?? 9999)).slice(0, 3);
-      }
-
-      // 4. Alternativa: cualquier ómnibus que llegue a destStop
-      return getRoutesPassingStop(destStop).slice(0, 3).map(info => ({
-        type: 'passing',
-        routes: [info.route],
-        next: nextDepForRoute(info.route),
-        estMin: null
-      }));
-    }
-
-    function clearDoorToDoorDestination() {
-      state.targetAddress = null;
-      state.doorToDoorPlan = null;
-      state.walkPaths = { toOrigin: null, fromDest: null };
-      const statusEl = document.getElementById('addressSearchStatus');
-      const resEl = document.getElementById('addressSearchResults');
-      const cardEl = document.getElementById('doorToDoorPlanCard');
-      if (statusEl) statusEl.classList.add('hidden');
-      if (resEl) { resEl.innerHTML = ''; resEl.classList.add('hidden'); }
-      if (cardEl) { cardEl.innerHTML = ''; cardEl.classList.add('hidden'); }
+    let walkPathToken = 0;
+    function renderWalkPathLayer(walk, stop) {
       doorToDoorLayerGroup.clearLayers();
+      if (!walk || !stop) return;
+      L.polyline(walk.coords, {
+        color: '#059669',
+        weight: 5,
+        opacity: 0.92,
+        dashArray: '6, 9',
+        lineCap: 'round'
+      }).bindTooltip(`🚶 ${formatWalkDistance(walk.distKm)} · ~${walk.minutes} min a pie hasta ${stop.name}`, { sticky: true })
+        .addTo(doorToDoorLayerGroup);
+
+      // Etiqueta flotante fija en el punto medio del recorrido a pie
+      const midIdx = Math.floor(walk.coords.length / 2);
+      const midPt = walk.coords[midIdx] || [stop.lat, stop.lng];
+      const badgeIcon = L.divIcon({
+        className: '',
+        html: `<div class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-md border border-white whitespace-nowrap">🚶 ${formatWalkDistance(walk.distKm)} · ~${walk.minutes} min</div>`,
+        iconSize: [120, 22],
+        iconAnchor: [60, 11]
+      });
+      L.marker(midPt, { icon: badgeIcon, interactive: false }).addTo(doorToDoorLayerGroup);
+    }
+
+    async function drawWalkPathToStop(stopId, shouldFitBounds = false) {
+      const stop = getStopById(stopId);
+      if (!stop || !state.userLocation) return;
+      const myToken = ++walkPathToken;
+      const uLat = state.userLocation.lat;
+      const uLng = state.userLocation.lng;
+
+      // Mostrar de inmediato la línea punteada directa y luego refinarla por calles reales
+      const straightKm = haversineKm(uLat, uLng, stop.lat, stop.lng) * 1.18;
+      renderWalkPathLayer({
+        coords: [[uLat, uLng], [stop.lat, stop.lng]],
+        distKm: straightKm,
+        minutes: estimateWalkMinutes(straightKm),
+        isFallback: true
+      }, stop);
+
+      if (shouldFitBounds) {
+        map.fitBounds([[uLat, uLng], [stop.lat, stop.lng]], { padding: [55, 55], maxZoom: 16 });
+      }
+
+      const realWalk = await fetchWalkingPath(uLat, uLng, stop.lat, stop.lng);
+      if (myToken !== walkPathToken) return;
+      renderWalkPathLayer(realWalk, stop);
+      if (shouldFitBounds && realWalk.coords.length > 1) {
+        map.fitBounds(realWalk.coords, { padding: [55, 55], maxZoom: 16 });
+      }
     }
 
     function renderDoorToDoorOnMap() {
-      doorToDoorLayerGroup.clearLayers();
-      const target = state.targetAddress;
-      const plan = state.doorToDoorPlan;
-      if (!target || !plan) return;
-
-      // Tramo 1: Caminata punteada desde tu ubicación actual hasta la parada más cercana
-      if (state.walkPaths.toOrigin && plan.originStop && state.walkPaths.toOrigin.distKm > 0.03) {
-        const w1 = state.walkPaths.toOrigin;
-        L.polyline(w1.coords, {
-          color: '#059669',
-          weight: 4.5,
-          opacity: 0.9,
-          dashArray: '5, 8',
-          lineCap: 'round'
-        }).bindTooltip(`🚶 ${formatWalkDistance(w1.distKm)} (~${w1.minutes} min a pie hasta la parada)`, { sticky: true })
-          .addTo(doorToDoorLayerGroup);
-      }
-
-      // Tramo 2: Recorrido en ómnibus desde parada de subida hasta parada de bajada
-      if (plan.bestOption && plan.bestOption.routes && plan.bestOption.routes.length > 0) {
-        plan.bestOption.routes.forEach((r, idx) => {
-          const coords = getRoutePathCoords(r.from, r.to);
-          if (coords.length > 1) {
-            L.polyline(coords, {
-              color: idx === 0 ? '#0284c7' : '#7c3aed',
-              weight: 6,
-              opacity: 0.92
-            }).bindTooltip(`🚌 ${r.name} (${r.company})`, { sticky: true })
-              .addTo(doorToDoorLayerGroup);
-          }
-        });
-      }
-
-      // Tramo 3: Caminata punteada desde la parada de bajada hasta la dirección destino
-      if (state.walkPaths.fromDest && plan.destStop) {
-        const w2 = state.walkPaths.fromDest;
-        L.polyline(w2.coords, {
-          color: '#e11d48',
-          weight: 5,
-          opacity: 0.95,
-          dashArray: '6, 8',
-          lineCap: 'round'
-        }).bindTooltip(`🚶 ${formatWalkDistance(w2.distKm)} (~${w2.minutes} min a pie al destino)`, { sticky: true })
-          .addTo(doorToDoorLayerGroup);
-      }
-
-      // Pin de la dirección destino
-      const destIcon = L.divIcon({
-        className: '',
-        html: `<div class="flex flex-col items-center">
-          <div class="px-2 py-0.5 rounded-md text-[10px] font-bold shadow bg-rose-600 text-white whitespace-nowrap mb-0.5 max-w-[160px] truncate">${escapeHtml(target.shortName || 'Destino')}</div>
-          <div class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white shadow ring-4 ring-rose-300/60"></div>
-        </div>`,
-        iconSize: [140, 38],
-        iconAnchor: [70, 32]
-      });
-
-      L.marker([target.lat, target.lng], { icon: destIcon })
-        .bindPopup(`<div class="text-xs space-y-1">
-          <div class="font-bold text-rose-700">📍 Dirección destino</div>
-          <div class="text-slate-700">${escapeHtml(target.label)}</div>
-          ${state.walkPaths.fromDest ? `<div class="text-[11px] font-semibold text-slate-800">A pie desde ${escapeHtml(plan.destStop.stop.name)}: ${formatWalkDistance(state.walkPaths.fromDest.distKm)} (~${state.walkPaths.fromDest.minutes} min)</div>` : ''}
-        </div>`, { offset: [0, -18] })
-        .addTo(doorToDoorLayerGroup);
-    }
-
-    function fitMapToDoorToDoor() {
-      const pts = [];
-      if (state.userLocation) pts.push([state.userLocation.lat, state.userLocation.lng]);
-      if (state.targetAddress) pts.push([state.targetAddress.lat, state.targetAddress.lng]);
-      if (state.doorToDoorPlan?.originStop?.stop) {
-        const s = state.doorToDoorPlan.originStop.stop;
-        pts.push([s.lat, s.lng]);
-      }
-      if (state.doorToDoorPlan?.destStop?.stop) {
-        const s = state.doorToDoorPlan.destStop.stop;
-        pts.push([s.lat, s.lng]);
-      }
-      if (pts.length >= 2) {
-        map.fitBounds(pts, { padding: [45, 45], maxZoom: 16 });
-      } else if (pts.length === 1) {
-        map.setView(pts[0], 15);
-      }
-    }
-
-    function renderDoorToDoorCard() {
-      const cardEl = document.getElementById('doorToDoorPlanCard');
-      if (!state.targetAddress || !state.doorToDoorPlan) {
-        cardEl.classList.add('hidden');
-        return;
-      }
-      const target = state.targetAddress;
-      const { originStop, destStop, options, isSameStop } = state.doorToDoorPlan;
-      const w1 = state.walkPaths.toOrigin;
-      const w2 = state.walkPaths.fromDest;
-
-      let routesHtml = '';
-      if (isSameStop) {
-        const directWalkKm = haversineKm(state.userLocation.lat, state.userLocation.lng, target.lat, target.lng) * 1.18;
-        routesHtml = `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-          Ya estás en la misma zona de <strong>${escapeHtml(destStop.stop.town)}</strong>. No necesitás tomar ómnibus interdepartamental: estás a unos <strong>${formatWalkDistance(directWalkKm)} (~${estimateWalkMinutes(directWalkKm)} min a pie)</strong>.
-        </div>`;
-      } else if (options.length === 0) {
-        routesHtml = `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-          No hay un recorrido directo cargado entre <strong>${escapeHtml(originStop.stop.town)}</strong> y <strong>${escapeHtml(destStop.stop.town)}</strong>. Mostramos en el mapa la parada más cercana al destino y la caminata punteada.
-        </div>`;
-      } else {
-        routesHtml = options.map(opt => {
-          const title = opt.type === 'direct'
-            ? opt.routes[0].name
-            : opt.type === 'transfer'
-              ? `${opt.routes[0].name} → trasbordo en ${opt.hub.town} → ${opt.routes[1].name}`
-              : `${opt.routes[0].name} (pasa por destino)`;
-          const companyLabel = opt.routes.map(r => r.company).filter((v, i, a) => a.indexOf(v) === i).join(' + ');
-          const nextBadge = opt.next
-            ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${opt.next.tomorrow ? 'bg-slate-100 text-slate-700' : 'bg-sky-100 text-sky-800'}">Próx: ${opt.next.timeStr} hs ${opt.next.tomorrow ? '(mañana)' : `(en ${formatWait(opt.next.waitMin)})`}</span>`
-            : `<span class="text-[11px] text-slate-500">Sin horarios hoy</span>`;
-          return `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <div class="flex items-start justify-between gap-2">
-              <div class="text-xs font-bold text-slate-900">${escapeHtml(title)}</div>
-              ${nextBadge}
-            </div>
-            <div class="text-[11px] text-slate-600">${escapeHtml(companyLabel)}${opt.estMin ? ` · ~${opt.estMin} min de viaje` : ''}</div>
-          </div>`;
-        }).join('');
-      }
-
-      cardEl.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Destino en el mapa</span>
-            <h3 class="font-bold text-sm text-slate-900 mt-1">${escapeHtml(target.shortName || target.label)}</h3>
-            <p class="text-[11px] text-slate-500 leading-snug">${escapeHtml(target.label)}</p>
-          </div>
-          <button id="btnClearTargetAddress" class="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg bg-slate-100">Quitar</button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
-            <div class="text-[10px] font-bold text-emerald-700 uppercase">1. Caminata hasta parada</div>
-            <div class="font-bold text-slate-900">${escapeHtml(originStop.stop.name)}</div>
-            <div class="text-[11px] text-emerald-800 mt-0.5">${w1 ? `🚶 ${formatWalkDistance(w1.distKm)} · ~${w1.minutes} min a pie` : 'Calculando...'}</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-            <div class="text-[10px] font-bold text-rose-700 uppercase">2. Caminata tras bajar</div>
-            <div class="font-bold text-slate-900">${escapeHtml(destStop.stop.name)}</div>
-            <div class="text-[11px] text-rose-800 mt-0.5">${w2 ? `🚶 ${formatWalkDistance(w2.distKm)} · ~${w2.minutes} min a pie` : 'Calculando...'}</div>
-          </div>
-        </div>
-
-        <div class="space-y-1.5">
-          <div class="text-[11px] font-bold text-slate-700">Ómnibus recomendados:</div>
-          ${routesHtml}
-        </div>
-
-        <button id="btnShowDoorToDoorMap" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow transition">
-          Ver recorrido y caminata punteada en mapa →
-        </button>
-      `;
-      cardEl.classList.remove('hidden');
-
-      document.getElementById('btnClearTargetAddress').addEventListener('click', clearDoorToDoorDestination);
-      document.getElementById('btnShowDoorToDoorMap').addEventListener('click', () => {
-        switchTab('mapa');
-        setTimeout(() => {
-          renderDoorToDoorOnMap();
-          fitMapToDoorToDoor();
-        }, 160);
-      });
-    }
-
-    async function selectGeocodedAddress(item) {
-      try {
-        const lat = parseFloat(item.lat);
-        const lng = parseFloat(item.lon);
-        if (Number.isNaN(lat) || Number.isNaN(lng)) {
-          showToast('Ubicación inválida en este resultado');
-          return;
-        }
-        const shortName = item.shortTitle || (item.display_name || '').split(',').slice(0, 2).join(',').trim();
-
-        state.targetAddress = { lat, lng, label: item.display_name || shortName, shortName };
-
-        const originStop = findClosestStopTo(state.userLocation.lat, state.userLocation.lng);
-        const destStop = findClosestStopTo(lat, lng);
-        const isSameStop = originStop && destStop && originStop.stop.id === destStop.stop.id;
-        let options = [];
-        try {
-          options = findBestBusOptions(originStop?.stop, destStop?.stop) || [];
-        } catch (optErr) {
-          console.warn('Error buscando ómnibus:', optErr);
-        }
-
-        state.doorToDoorPlan = {
-          originStop,
-          destStop,
-          isSameStop,
-          options,
-          bestOption: options[0] || null
-        };
-        // Inicializar con línea punteada directa para que se vea al instante en el mapa
-        state.walkPaths = {
-          toOrigin: originStop ? {
-            coords: [[state.userLocation.lat, state.userLocation.lng], [originStop.stop.lat, originStop.stop.lng]],
-            distKm: haversineKm(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) * 1.18,
-            minutes: estimateWalkMinutes(haversineKm(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) * 1.18),
-            isFallback: true
-          } : null,
-          fromDest: destStop ? {
-            coords: [[destStop.stop.lat, destStop.stop.lng], [lat, lng]],
-            distKm: haversineKm(destStop.stop.lat, destStop.stop.lng, lat, lng) * 1.18,
-            minutes: estimateWalkMinutes(haversineKm(destStop.stop.lat, destStop.stop.lng, lat, lng) * 1.18),
-            isFallback: true
-          } : null
-        };
-
-        const resEl = document.getElementById('addressSearchResults');
-        const statusEl = document.getElementById('addressSearchStatus');
-        if (resEl) resEl.classList.add('hidden');
-        if (statusEl) {
-          statusEl.textContent = `Mostrando "${shortName}" en el mapa...`;
-          statusEl.classList.remove('hidden');
-        }
-
-        renderDoorToDoorCard();
-
-        // Llevar al usuario DIRECTAMENTE al mapa apenas toca la dirección
-        switchTab('mapa');
-        setTimeout(() => {
-          renderDoorToDoorOnMap();
-          fitMapToDoorToDoor();
-          showToast(`📍 ${shortName}`);
-        }, 140);
-
-        // Luego refinar en segundo plano las líneas punteadas por calles reales (OSRM)
-        const [w1, w2] = await Promise.all([
-          originStop ? fetchWalkingPath(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) : Promise.resolve(null),
-          destStop ? fetchWalkingPath(destStop.stop.lat, destStop.stop.lng, lat, lng) : Promise.resolve(null)
-        ]);
-
-        state.walkPaths = { toOrigin: w1, fromDest: w2 };
-        if (statusEl) statusEl.classList.add('hidden');
-        renderDoorToDoorCard();
-        renderDoorToDoorOnMap();
-      } catch (err) {
-        console.error('Error en selectGeocodedAddress:', err);
-        showToast('No se pudo abrir la dirección en el mapa');
-      }
-    }
-
-    async function nominatimQuery(q, limit = 8) {
-      const headers = { 'Accept-Language': 'es' };
-      const urlBounded = `https://nominatim.openstreetmap.org/search?format=json&limit=${limit}&countrycodes=uy&bounded=1&viewbox=-55.3,-31.6,-53.0,-33.2&q=${encodeURIComponent(q)}`;
-      let resp = await fetch(urlBounded, { headers });
-      let data = resp.ok ? await resp.json() : [];
-      if (!data || data.length === 0) {
-        const urlWide = `https://nominatim.openstreetmap.org/search?format=json&limit=${limit}&countrycodes=uy&q=${encodeURIComponent(q)}`;
-        resp = await fetch(urlWide, { headers });
-        data = resp.ok ? await resp.json() : [];
-      }
-      return Array.isArray(data) ? data : [];
-    }
-
-    function parseIntersectionQuery(raw) {
-      // Detecta "Castellanos esquina Francisco Mata", "Castellanos esq. Mata", "Castellanos y Mata", "Castellanos / Mata"
-      const m = raw.match(/^(.+?)\s+(?:esquina|esq\.?|e\/|y|&|\/|con)\s+(.+)$/i);
-      if (!m) return null;
-      let s1 = m[1].trim();
-      let s2 = m[2].trim();
-      let cityHint = '';
-      if (s2.includes(',')) {
-        const parts = s2.split(',');
-        s2 = parts[0].trim();
-        cityHint = parts.slice(1).join(',').trim();
-      }
-      if (s1.length < 2 || s2.length < 2) return null;
-      return { s1, s2, cityHint };
-    }
-
-    async function searchRealAddress(query) {
-      const statusEl = document.getElementById('addressSearchStatus');
-      const resEl = document.getElementById('addressSearchResults');
-      if (!query || query.length < 3) {
-        statusEl.textContent = 'Escribí al menos 3 letras (ej: "Castellanos esquina Francisco Mata" o "Virrey Arredondo, Río Branco").';
-        statusEl.classList.remove('hidden');
-        resEl.classList.add('hidden');
-        return;
-      }
-
-      statusEl.textContent = `Buscando "${query}" en Cerro Largo / Uruguay...`;
-      statusEl.classList.remove('hidden');
-      resEl.innerHTML = '';
-      resEl.classList.add('hidden');
-
-      try {
-        let data = [];
-        const inter = parseIntersectionQuery(query);
-
-        if (inter) {
-          const q1 = inter.cityHint ? `${inter.s1}, ${inter.cityHint}` : inter.s1;
-          const q2 = inter.cityHint ? `${inter.s2}, ${inter.cityHint}` : inter.s2;
-
-          // Paso 1: Buscar ambas calles con Nominatim primero para acotar la zona a ~3 km (súper rápido)
-          const [listA, listB] = await Promise.all([
-            nominatimQuery(q1, 10),
-            nominatimQuery(q2, 10)
-          ]);
-
-          // Limpiar prefijos/abreviaturas comunes para que el regex en OSM siempre coincida
-          const stripStreetPrefix = (s) => String(s || '')
-            .replace(/^(boulevard|bulevar|bvar\.?|bv\.?|avenida|av\.?|avda\.?|general|gral\.?|brigadier|brig\.?|doctor|dr\.?|coronel|cnel\.?|calle|ruta)\s+/i, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-
-          const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').trim();
-
-          // Buscar intersección exacta (nodo compartido o par de nodos más cercano < 45m) vía Overpass
-          const findExactOverpassIntersection = async (raw1, raw2, bbox) => {
-            const key1 = escRe(stripStreetPrefix(raw1) || raw1);
-            const key2 = escRe(stripStreetPrefix(raw2) || raw2);
-            const bboxStr = bbox ? `${bbox.south},${bbox.west},${bbox.north},${bbox.east}` : '-33.2,-55.3,-31.6,-53.0';
-
-            const overpassQl = `[out:json][timeout:10];
-              (way["highway"]["name"~"${key1}",i](${bboxStr});)->.w1;
-              (way["highway"]["name"~"${key2}",i](${bboxStr});)->.w2;
-              node(w.w1)(w.w2)->.shared;
-              .shared out body;
-              .w1 out geom;
-              .w2 out geom;`;
-
-            const endpoints = [
-              'https://overpass-api.de/api/interpreter',
-              'https://overpass.kumi.systems/api/interpreter'
-            ];
-
-            for (const url of endpoints) {
-              try {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 8000);
-                const resp = await fetch(url, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                  body: 'data=' + encodeURIComponent(overpassQl),
-                  signal: controller.signal
-                });
-                clearTimeout(timer);
-                if (!resp.ok) continue;
-                const json = await resp.json();
-                const elements = json.elements || [];
-
-                // A) Nodos compartidos EXACTOS (esquina física en OSM)
-                const sharedNodes = elements.filter(el => el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number');
-                if (sharedNodes.length > 0) return sharedNodes;
-
-                // B) Si no hubo nodo compartido (ej: doble vía/cantero o tramos separados), buscar el cruce geométrico más cercano entre las líneas de ambas calles
-                const ways = elements.filter(el => el.type === 'way' && Array.isArray(el.geometry) && el.tags && el.tags.name);
-                const re1 = new RegExp(key1, 'i');
-                const re2 = new RegExp(key2, 'i');
-                const g1 = ways.filter(w => re1.test(w.tags.name));
-                const g2 = ways.filter(w => re2.test(w.tags.name));
-                let bestPt = null;
-                let bestD = 9999;
-                g1.forEach(w1 => {
-                  g2.forEach(w2 => {
-                    if (w1.id === w2.id) return;
-                    w1.geometry.forEach(p1 => {
-                      w2.geometry.forEach(p2 => {
-                        const d = haversineKm(p1.lat, p1.lon, p2.lat, p2.lon);
-                        if (d < bestD) {
-                          bestD = d;
-                          bestPt = { lat: (p1.lat + p2.lat) / 2, lon: (p1.lon + p2.lon) / 2 };
-                        }
-                      });
-                    });
-                  });
-                });
-                if (bestPt && bestD < 0.08) return [bestPt];
-                // Si este espejo respondió bien pero no halló cruce en el bbox acotado, no hace falta reintentar el otro
-                return [];
-              } catch (e) {
-                continue;
-              }
-            }
-            return [];
-          };
-
-          // Calcular un bbox pequeño (~3 km) alrededor del par más cercano de Nominatim para que Overpass responda en < 0.5s
-          let fastBbox = null;
-          let initPair = null;
-          let initDist = 9999;
-          listA.forEach(a => {
-            const alat = parseFloat(a.lat), alon = parseFloat(a.lon);
-            listB.forEach(b => {
-              const blat = parseFloat(b.lat), blon = parseFloat(b.lon);
-              const d = haversineKm(alat, alon, blat, blon);
-              if (d < initDist) {
-                initDist = d;
-                initPair = { alat, alon, blat, blon, a, b };
-              }
-            });
-          });
-          if (initPair) {
-            const pad = 0.025; // ~2.8 km de margen alrededor del cruce probable
-            fastBbox = {
-              south: (Math.min(initPair.alat, initPair.blat) - pad).toFixed(5),
-              north: (Math.max(initPair.alat, initPair.blat) + pad).toFixed(5),
-              west: (Math.min(initPair.alon, initPair.blon) - pad).toFixed(5),
-              east: (Math.max(initPair.alon, initPair.blon) + pad).toFixed(5)
-            };
-          }
-
-          const exactNodes = await findExactOverpassIntersection(inter.s1, inter.s2, fastBbox);
-
-          if (exactNodes.length > 0) {
-            const seenCoords = new Set();
-            exactNodes.forEach((node) => {
-              const key = `${node.lat.toFixed(4)},${node.lon.toFixed(4)}`;
-              if (seenCoords.has(key)) return;
-              seenCoords.add(key);
-              const nameA = (initPair?.a?.display_name || listA[0]?.display_name || inter.s1).split(',')[0].trim();
-              const nameB = (initPair?.b?.display_name || listB[0]?.display_name || inter.s2).split(',')[0].trim();
-              const locRest = (initPair?.a?.display_name || listA[0]?.display_name || '').split(',').slice(1).join(',').trim() || 'Cerro Largo, Uruguay';
-              data.push({
-                lat: String(node.lat),
-                lon: String(node.lon),
-                isIntersection: true,
-                shortTitle: `Esquina exacta: ${nameA} esq. ${nameB}${seenCoords.size > 1 ? ` (${seenCoords.size})` : ''}`,
-                display_name: `${nameA} esq. ${nameB}, ${locRest}`
-              });
-            });
-          } else {
-            // Respaldo: par de tramos más cercano por Nominatim si Overpass no responde
-            let bestPair = null;
-            let bestDistKm = 9999;
-            listA.forEach(a => {
-              const alat = parseFloat(a.lat), alon = parseFloat(a.lon);
-              listB.forEach(b => {
-                const blat = parseFloat(b.lat), blon = parseFloat(b.lon);
-                const d = haversineKm(alat, alon, blat, blon);
-                if (d < bestDistKm) {
-                  bestDistKm = d;
-                  bestPair = { a, b, alat, alon, blat, blon };
-                }
-              });
-            });
-
-            if (bestPair && bestDistKm < 2.5) {
-              const nameA = (bestPair.a.display_name || inter.s1).split(',')[0].trim();
-              const nameB = (bestPair.b.display_name || inter.s2).split(',')[0].trim();
-              const locRest = (bestPair.a.display_name || '').split(',').slice(1).join(',').trim();
-              data.push({
-                lat: String((bestPair.alat + bestPair.blat) / 2),
-                lon: String((bestPair.alon + bestPair.blon) / 2),
-                isIntersection: true,
-                shortTitle: `Esquina aprox.: ${nameA} esq. ${nameB}`,
-                display_name: `${nameA} esq. ${nameB}, ${locRest}`
-              });
-            }
-          }
-
-          // Sumar también resultados individuales por si quiere elegir una cuadra específica
-          const extras = [...listA.slice(0, 2), ...listB.slice(0, 2)];
-          extras.forEach(it => data.push(it));
-        } else {
-          data = await nominatimQuery(query, 6);
-        }
-
-        if (!data || data.length === 0) {
-          statusEl.textContent = `No encontramos direcciones exactas para "${query}". Probá agregando la ciudad (ej: "Castellanos esq. Francisco Mata, Melo").`;
-          return;
-        }
-
-        statusEl.textContent = `Tocá una dirección para ir directo al mapa con el ómnibus y el tramo a pie en línea punteada:`;
-        resEl.innerHTML = data.map((item, idx) => {
-          const shortTitle = item.shortTitle || (item.display_name || '').split(',').slice(0, 2).join(', ');
-          const badge = item.isIntersection
-            ? '<span class="ml-1.5 text-[9px] font-bold uppercase bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full">Esquina</span>'
-            : '';
-          return `<button type="button" data-addr-idx="${idx}" class="btn-pick-address w-full text-left ${item.isIntersection ? 'bg-rose-50/70 border-rose-300' : 'bg-white border-slate-200'} hover:bg-sky-50 border hover:border-sky-300 rounded-xl p-3 shadow-xs transition flex items-start gap-2.5">
-            <span class="text-rose-600 text-base leading-none mt-0.5">${item.isIntersection ? '🧭' : '📍'}</span>
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(shortTitle)}${badge}</div>
-              <div class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(item.display_name)}</div>
-            </div>
-          </button>`;
-        }).join('');
-        resEl.classList.remove('hidden');
-
-        resEl.querySelectorAll('.btn-pick-address').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const idx = parseInt(btn.getAttribute('data-addr-idx'), 10);
-            if (data[idx]) selectGeocodedAddress(data[idx]);
-          });
-        });
-      } catch (err) {
-        statusEl.textContent = 'No se pudo conectar al buscador de direcciones. Verificá tu conexión a internet e intentá de nuevo.';
-      }
+      // Mantiene compatibilidad con renderStopsAndCorridors()
     }
 
     // ==============================
