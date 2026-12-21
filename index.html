@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.11</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.12</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -3722,49 +3722,126 @@
           const q1 = inter.cityHint ? `${inter.s1}, ${inter.cityHint}` : inter.s1;
           const q2 = inter.cityHint ? `${inter.s2}, ${inter.cityHint}` : inter.s2;
 
-          // Paso 1: Intentar encontrar el NODO EXACTO donde se cruzan ambas calles vía Overpass API (precisión de esquina real)
-          const findExactOverpassIntersection = async (name1, name2) => {
-            try {
-              const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').trim();
-              const r1 = escRe(name1);
-              const r2 = escRe(name2);
-              const overpassQl = `[out:json][timeout:8];
-                way["highway"]["name"~"${r1}",i](-33.2,-55.3,-31.6,-53.0)->.w1;
-                way["highway"]["name"~"${r2}",i](-33.2,-55.3,-31.6,-53.0)->.w2;
-                node(w.w1)(w.w2);
-                out body;`;
-              const controller = new AbortController();
-              const timer = setTimeout(() => controller.abort(), 7000);
-              const resp = await fetch('https://overpass-api.de/api/interpreter', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'data=' + encodeURIComponent(overpassQl),
-                signal: controller.signal
-              });
-              clearTimeout(timer);
-              if (!resp.ok) return [];
-              const json = await resp.json();
-              return (json.elements || []).filter(el => el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number');
-            } catch (e) {
-              return [];
-            }
-          };
-
-          const [exactNodes, listA, listB] = await Promise.all([
-            findExactOverpassIntersection(inter.s1, inter.s2),
+          // Paso 1: Buscar ambas calles con Nominatim primero para acotar la zona a ~3 km (súper rápido)
+          const [listA, listB] = await Promise.all([
             nominatimQuery(q1, 10),
             nominatimQuery(q2, 10)
           ]);
 
+          // Limpiar prefijos/abreviaturas comunes para que el regex en OSM siempre coincida
+          const stripStreetPrefix = (s) => String(s || '')
+            .replace(/^(boulevard|bulevar|bvar\.?|bv\.?|avenida|av\.?|avda\.?|general|gral\.?|brigadier|brig\.?|doctor|dr\.?|coronel|cnel\.?|calle|ruta)\s+/i, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+          const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').trim();
+
+          // Buscar intersección exacta (nodo compartido o par de nodos más cercano < 45m) vía Overpass
+          const findExactOverpassIntersection = async (raw1, raw2, bbox) => {
+            const key1 = escRe(stripStreetPrefix(raw1) || raw1);
+            const key2 = escRe(stripStreetPrefix(raw2) || raw2);
+            const bboxStr = bbox ? `${bbox.south},${bbox.west},${bbox.north},${bbox.east}` : '-33.2,-55.3,-31.6,-53.0';
+
+            const overpassQl = `[out:json][timeout:10];
+              (way["highway"]["name"~"${key1}",i](${bboxStr});)->.w1;
+              (way["highway"]["name"~"${key2}",i](${bboxStr});)->.w2;
+              node(w.w1)(w.w2)->.shared;
+              .shared out body;
+              .w1 out geom;
+              .w2 out geom;`;
+
+            const endpoints = [
+              'https://overpass-api.de/api/interpreter',
+              'https://overpass.kumi.systems/api/interpreter'
+            ];
+
+            for (const url of endpoints) {
+              try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 8000);
+                const resp = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                  body: 'data=' + encodeURIComponent(overpassQl),
+                  signal: controller.signal
+                });
+                clearTimeout(timer);
+                if (!resp.ok) continue;
+                const json = await resp.json();
+                const elements = json.elements || [];
+
+                // A) Nodos compartidos EXACTOS (esquina física en OSM)
+                const sharedNodes = elements.filter(el => el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number');
+                if (sharedNodes.length > 0) return sharedNodes;
+
+                // B) Si no hubo nodo compartido (ej: doble vía/cantero o tramos separados), buscar el cruce geométrico más cercano entre las líneas de ambas calles
+                const ways = elements.filter(el => el.type === 'way' && Array.isArray(el.geometry) && el.tags && el.tags.name);
+                const re1 = new RegExp(key1, 'i');
+                const re2 = new RegExp(key2, 'i');
+                const g1 = ways.filter(w => re1.test(w.tags.name));
+                const g2 = ways.filter(w => re2.test(w.tags.name));
+                let bestPt = null;
+                let bestD = 9999;
+                g1.forEach(w1 => {
+                  g2.forEach(w2 => {
+                    if (w1.id === w2.id) return;
+                    w1.geometry.forEach(p1 => {
+                      w2.geometry.forEach(p2 => {
+                        const d = haversineKm(p1.lat, p1.lon, p2.lat, p2.lon);
+                        if (d < bestD) {
+                          bestD = d;
+                          bestPt = { lat: (p1.lat + p2.lat) / 2, lon: (p1.lon + p2.lon) / 2 };
+                        }
+                      });
+                    });
+                  });
+                });
+                if (bestPt && bestD < 0.08) return [bestPt];
+                // Si este espejo respondió bien pero no halló cruce en el bbox acotado, no hace falta reintentar el otro
+                return [];
+              } catch (e) {
+                continue;
+              }
+            }
+            return [];
+          };
+
+          // Calcular un bbox pequeño (~3 km) alrededor del par más cercano de Nominatim para que Overpass responda en < 0.5s
+          let fastBbox = null;
+          let initPair = null;
+          let initDist = 9999;
+          listA.forEach(a => {
+            const alat = parseFloat(a.lat), alon = parseFloat(a.lon);
+            listB.forEach(b => {
+              const blat = parseFloat(b.lat), blon = parseFloat(b.lon);
+              const d = haversineKm(alat, alon, blat, blon);
+              if (d < initDist) {
+                initDist = d;
+                initPair = { alat, alon, blat, blon, a, b };
+              }
+            });
+          });
+          if (initPair) {
+            const pad = 0.025; // ~2.8 km de margen alrededor del cruce probable
+            fastBbox = {
+              south: (Math.min(initPair.alat, initPair.blat) - pad).toFixed(5),
+              north: (Math.max(initPair.alat, initPair.blat) + pad).toFixed(5),
+              west: (Math.min(initPair.alon, initPair.blon) - pad).toFixed(5),
+              east: (Math.max(initPair.alon, initPair.blon) + pad).toFixed(5)
+            };
+          }
+
+          const exactNodes = await findExactOverpassIntersection(inter.s1, inter.s2, fastBbox);
+
           if (exactNodes.length > 0) {
             const seenCoords = new Set();
-            exactNodes.forEach((node, idx) => {
+            exactNodes.forEach((node) => {
               const key = `${node.lat.toFixed(4)},${node.lon.toFixed(4)}`;
               if (seenCoords.has(key)) return;
               seenCoords.add(key);
-              const nameA = (listA[0]?.display_name || inter.s1).split(',')[0].trim();
-              const nameB = (listB[0]?.display_name || inter.s2).split(',')[0].trim();
-              const locRest = (listA[0]?.display_name || '').split(',').slice(1).join(',').trim() || 'Cerro Largo, Uruguay';
+              const nameA = (initPair?.a?.display_name || listA[0]?.display_name || inter.s1).split(',')[0].trim();
+              const nameB = (initPair?.b?.display_name || listB[0]?.display_name || inter.s2).split(',')[0].trim();
+              const locRest = (initPair?.a?.display_name || listA[0]?.display_name || '').split(',').slice(1).join(',').trim() || 'Cerro Largo, Uruguay';
               data.push({
                 lat: String(node.lat),
                 lon: String(node.lon),
