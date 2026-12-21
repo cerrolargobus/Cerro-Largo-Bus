@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.9</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.10</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -3590,51 +3590,118 @@
     }
 
     async function selectGeocodedAddress(item) {
-      const lat = parseFloat(item.lat);
-      const lng = parseFloat(item.lon);
-      const shortName = (item.display_name || '').split(',').slice(0, 2).join(',').trim();
+      try {
+        const lat = parseFloat(item.lat);
+        const lng = parseFloat(item.lon);
+        if (Number.isNaN(lat) || Number.isNaN(lng)) {
+          showToast('Ubicación inválida en este resultado');
+          return;
+        }
+        const shortName = item.shortTitle || (item.display_name || '').split(',').slice(0, 2).join(',').trim();
 
-      state.targetAddress = { lat, lng, label: item.display_name, shortName };
+        state.targetAddress = { lat, lng, label: item.display_name || shortName, shortName };
 
-      const originStop = findClosestStopTo(state.userLocation.lat, state.userLocation.lng);
-      const destStop = findClosestStopTo(lat, lng);
-      const isSameStop = originStop && destStop && originStop.stop.id === destStop.stop.id;
-      const options = findBestBusOptions(originStop?.stop, destStop?.stop);
+        const originStop = findClosestStopTo(state.userLocation.lat, state.userLocation.lng);
+        const destStop = findClosestStopTo(lat, lng);
+        const isSameStop = originStop && destStop && originStop.stop.id === destStop.stop.id;
+        let options = [];
+        try {
+          options = findBestBusOptions(originStop?.stop, destStop?.stop) || [];
+        } catch (optErr) {
+          console.warn('Error buscando ómnibus:', optErr);
+        }
 
-      state.doorToDoorPlan = {
-        originStop,
-        destStop,
-        isSameStop,
-        options,
-        bestOption: options[0] || null
-      };
-      state.walkPaths = { toOrigin: null, fromDest: null };
+        state.doorToDoorPlan = {
+          originStop,
+          destStop,
+          isSameStop,
+          options,
+          bestOption: options[0] || null
+        };
+        // Inicializar con línea punteada directa para que se vea al instante en el mapa
+        state.walkPaths = {
+          toOrigin: originStop ? {
+            coords: [[state.userLocation.lat, state.userLocation.lng], [originStop.stop.lat, originStop.stop.lng]],
+            distKm: haversineKm(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) * 1.18,
+            minutes: estimateWalkMinutes(haversineKm(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) * 1.18),
+            isFallback: true
+          } : null,
+          fromDest: destStop ? {
+            coords: [[destStop.stop.lat, destStop.stop.lng], [lat, lng]],
+            distKm: haversineKm(destStop.stop.lat, destStop.stop.lng, lat, lng) * 1.18,
+            minutes: estimateWalkMinutes(haversineKm(destStop.stop.lat, destStop.stop.lng, lat, lng) * 1.18),
+            isFallback: true
+          } : null
+        };
 
-      const resEl = document.getElementById('addressSearchResults');
-      const statusEl = document.getElementById('addressSearchStatus');
-      resEl.classList.add('hidden');
-      statusEl.textContent = 'Calculando ruta a pie desde y hacia las paradas más cercanas...';
-      statusEl.classList.remove('hidden');
+        const resEl = document.getElementById('addressSearchResults');
+        const statusEl = document.getElementById('addressSearchStatus');
+        if (resEl) resEl.classList.add('hidden');
+        if (statusEl) {
+          statusEl.textContent = `Mostrando "${shortName}" en el mapa...`;
+          statusEl.classList.remove('hidden');
+        }
 
-      renderDoorToDoorCard();
+        renderDoorToDoorCard();
 
-      const [w1, w2] = await Promise.all([
-        originStop ? fetchWalkingPath(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) : Promise.resolve(null),
-        destStop ? fetchWalkingPath(destStop.stop.lat, destStop.stop.lng, lat, lng) : Promise.resolve(null)
-      ]);
+        // Llevar al usuario DIRECTAMENTE al mapa apenas toca la dirección
+        switchTab('mapa');
+        setTimeout(() => {
+          renderDoorToDoorOnMap();
+          fitMapToDoorToDoor();
+          showToast(`📍 ${shortName}`);
+        }, 140);
 
-      state.walkPaths = { toOrigin: w1, fromDest: w2 };
-      statusEl.classList.add('hidden');
-      renderDoorToDoorCard();
-      renderDoorToDoorOnMap();
-      showToast('Ruta en ómnibus y tramos a pie calculados');
+        // Luego refinar en segundo plano las líneas punteadas por calles reales (OSRM)
+        const [w1, w2] = await Promise.all([
+          originStop ? fetchWalkingPath(state.userLocation.lat, state.userLocation.lng, originStop.stop.lat, originStop.stop.lng) : Promise.resolve(null),
+          destStop ? fetchWalkingPath(destStop.stop.lat, destStop.stop.lng, lat, lng) : Promise.resolve(null)
+        ]);
+
+        state.walkPaths = { toOrigin: w1, fromDest: w2 };
+        if (statusEl) statusEl.classList.add('hidden');
+        renderDoorToDoorCard();
+        renderDoorToDoorOnMap();
+      } catch (err) {
+        console.error('Error en selectGeocodedAddress:', err);
+        showToast('No se pudo abrir la dirección en el mapa');
+      }
+    }
+
+    async function nominatimQuery(q, limit = 8) {
+      const headers = { 'Accept-Language': 'es' };
+      const urlBounded = `https://nominatim.openstreetmap.org/search?format=json&limit=${limit}&countrycodes=uy&bounded=1&viewbox=-55.3,-31.6,-53.0,-33.2&q=${encodeURIComponent(q)}`;
+      let resp = await fetch(urlBounded, { headers });
+      let data = resp.ok ? await resp.json() : [];
+      if (!data || data.length === 0) {
+        const urlWide = `https://nominatim.openstreetmap.org/search?format=json&limit=${limit}&countrycodes=uy&q=${encodeURIComponent(q)}`;
+        resp = await fetch(urlWide, { headers });
+        data = resp.ok ? await resp.json() : [];
+      }
+      return Array.isArray(data) ? data : [];
+    }
+
+    function parseIntersectionQuery(raw) {
+      // Detecta "Castellanos esquina Francisco Mata", "Castellanos esq. Mata", "Castellanos y Mata", "Castellanos / Mata"
+      const m = raw.match(/^(.+?)\s+(?:esquina|esq\.?|e\/|y|&|\/|con)\s+(.+)$/i);
+      if (!m) return null;
+      let s1 = m[1].trim();
+      let s2 = m[2].trim();
+      let cityHint = '';
+      if (s2.includes(',')) {
+        const parts = s2.split(',');
+        s2 = parts[0].trim();
+        cityHint = parts.slice(1).join(',').trim();
+      }
+      if (s1.length < 2 || s2.length < 2) return null;
+      return { s1, s2, cityHint };
     }
 
     async function searchRealAddress(query) {
       const statusEl = document.getElementById('addressSearchStatus');
       const resEl = document.getElementById('addressSearchResults');
       if (!query || query.length < 3) {
-        statusEl.textContent = 'Escribí al menos 3 letras (ej: "Francisco Mata, Melo" o "Virrey Arredondo, Río Branco").';
+        statusEl.textContent = 'Escribí al menos 3 letras (ej: "Castellanos esquina Francisco Mata" o "Virrey Arredondo, Río Branco").';
         statusEl.classList.remove('hidden');
         resEl.classList.add('hidden');
         return;
@@ -3646,31 +3713,67 @@
       resEl.classList.add('hidden');
 
       try {
-        const headers = { 'Accept-Language': 'es' };
-        // Primero acotado al área de Cerro Largo
-        const urlBounded = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=uy&bounded=1&viewbox=-55.3,-31.6,-53.0,-33.2&q=${encodeURIComponent(query)}`;
-        let resp = await fetch(urlBounded, { headers });
-        let data = resp.ok ? await resp.json() : [];
+        let data = [];
+        const inter = parseIntersectionQuery(query);
 
-        // Si no hubo resultados, ampliar a todo Uruguay
-        if (!data || data.length === 0) {
-          const urlWide = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=uy&q=${encodeURIComponent(query)}`;
-          resp = await fetch(urlWide, { headers });
-          data = resp.ok ? await resp.json() : [];
+        if (inter) {
+          const q1 = inter.cityHint ? `${inter.s1}, ${inter.cityHint}` : inter.s1;
+          const q2 = inter.cityHint ? `${inter.s2}, ${inter.cityHint}` : inter.s2;
+          const [listA, listB] = await Promise.all([
+            nominatimQuery(q1, 10),
+            nominatimQuery(q2, 10)
+          ]);
+
+          // Calcular el punto de esquina más cercano entre los tramos encontrados de ambas calles
+          let bestPair = null;
+          let bestDistKm = 9999;
+          listA.forEach(a => {
+            const alat = parseFloat(a.lat), alon = parseFloat(a.lon);
+            listB.forEach(b => {
+              const blat = parseFloat(b.lat), blon = parseFloat(b.lon);
+              const d = haversineKm(alat, alon, blat, blon);
+              if (d < bestDistKm) {
+                bestDistKm = d;
+                bestPair = { a, b, alat, alon, blat, blon };
+              }
+            });
+          });
+
+          if (bestPair && bestDistKm < 2.5) {
+            const nameA = (bestPair.a.display_name || inter.s1).split(',')[0].trim();
+            const nameB = (bestPair.b.display_name || inter.s2).split(',')[0].trim();
+            const locRest = (bestPair.a.display_name || '').split(',').slice(1).join(',').trim();
+            data.push({
+              lat: String((bestPair.alat + bestPair.blat) / 2),
+              lon: String((bestPair.alon + bestPair.blon) / 2),
+              isIntersection: true,
+              shortTitle: `Esquina: ${nameA} esq. ${nameB}`,
+              display_name: `${nameA} esq. ${nameB}, ${locRest}`
+            });
+          }
+
+          // Sumar también resultados individuales por si quiere elegir una cuadra específica
+          const extras = [...listA.slice(0, 2), ...listB.slice(0, 2)];
+          extras.forEach(it => data.push(it));
+        } else {
+          data = await nominatimQuery(query, 6);
         }
 
         if (!data || data.length === 0) {
-          statusEl.textContent = `No encontramos direcciones exactas para "${query}". Probá agregando la ciudad (ej: "Francisco Mata, Melo" o "Ruta 8, Melo").`;
+          statusEl.textContent = `No encontramos direcciones exactas para "${query}". Probá agregando la ciudad (ej: "Castellanos esq. Francisco Mata, Melo").`;
           return;
         }
 
-        statusEl.textContent = `Seleccioná una dirección para calcular el ómnibus y el tramo a pie en línea punteada:`;
+        statusEl.textContent = `Tocá una dirección para ir directo al mapa con el ómnibus y el tramo a pie en línea punteada:`;
         resEl.innerHTML = data.map((item, idx) => {
-          const shortTitle = (item.display_name || '').split(',').slice(0, 2).join(', ');
-          return `<button data-addr-idx="${idx}" class="btn-pick-address w-full text-left bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-xl p-3 shadow-xs transition flex items-start gap-2.5">
-            <span class="text-rose-600 text-base leading-none mt-0.5">📍</span>
+          const shortTitle = item.shortTitle || (item.display_name || '').split(',').slice(0, 2).join(', ');
+          const badge = item.isIntersection
+            ? '<span class="ml-1.5 text-[9px] font-bold uppercase bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full">Esquina</span>'
+            : '';
+          return `<button type="button" data-addr-idx="${idx}" class="btn-pick-address w-full text-left ${item.isIntersection ? 'bg-rose-50/70 border-rose-300' : 'bg-white border-slate-200'} hover:bg-sky-50 border hover:border-sky-300 rounded-xl p-3 shadow-xs transition flex items-start gap-2.5">
+            <span class="text-rose-600 text-base leading-none mt-0.5">${item.isIntersection ? '🧭' : '📍'}</span>
             <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(shortTitle)}</div>
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(shortTitle)}${badge}</div>
               <div class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(item.display_name)}</div>
             </div>
           </button>`;
@@ -3680,7 +3783,7 @@
         resEl.querySelectorAll('.btn-pick-address').forEach(btn => {
           btn.addEventListener('click', () => {
             const idx = parseInt(btn.getAttribute('data-addr-idx'), 10);
-            selectGeocodedAddress(data[idx]);
+            if (data[idx]) selectGeocodedAddress(data[idx]);
           });
         });
       } catch (err) {
