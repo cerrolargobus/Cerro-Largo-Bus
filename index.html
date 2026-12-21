@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.10</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.11</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -179,15 +179,17 @@
 
         <!-- Selected Stop / Live Bus Drawer -->
         <div id="mapDetailCard" class="p-4 bg-white border-t border-slate-200 space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-700">Parada seleccionada</span>
-              <h2 id="stopTitle" class="text-lg font-bold text-slate-900">Tocá una parada en el mapa</h2>
-              <p id="stopSubtitle" class="text-xs text-slate-500">Seleccioná cualquier localidad (Melo, Río Branco, Lago Merín, Aceguá, Fraile Muerto, Santa Clara o Noblía) para ver líneas y próximos horarios.</p>
+          <div class="flex flex-col gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-700">Parada seleccionada</span>
+                <h2 id="stopTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-snug">Tocá una parada en el mapa</h2>
+                <p id="stopSubtitle" class="text-xs text-slate-500 leading-snug mt-0.5">Seleccioná cualquier localidad (Melo, Río Branco, Lago Merín, Aceguá, Fraile Muerto, Santa Clara o Noblía) para ver líneas y próximos horarios.</p>
+              </div>
+              <span id="stopTelBadge" class="hidden text-[11px] bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-medium shrink-0"></span>
             </div>
-            <div class="flex flex-col items-end gap-1.5 shrink-0">
-              <span id="stopTelBadge" class="hidden text-[11px] bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-medium"></span>
-              <div class="flex flex-wrap items-center justify-end gap-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5 w-full">
                 <select id="alarmRadiusSelect" title="Distancia para recibir el aviso de bajada" class="text-[10px] font-bold px-1.5 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-900 focus:outline-none">
                   <option value="0.5">500 m</option>
                   <option value="1">1 km</option>
@@ -3719,37 +3721,86 @@
         if (inter) {
           const q1 = inter.cityHint ? `${inter.s1}, ${inter.cityHint}` : inter.s1;
           const q2 = inter.cityHint ? `${inter.s2}, ${inter.cityHint}` : inter.s2;
-          const [listA, listB] = await Promise.all([
+
+          // Paso 1: Intentar encontrar el NODO EXACTO donde se cruzan ambas calles vía Overpass API (precisión de esquina real)
+          const findExactOverpassIntersection = async (name1, name2) => {
+            try {
+              const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').trim();
+              const r1 = escRe(name1);
+              const r2 = escRe(name2);
+              const overpassQl = `[out:json][timeout:8];
+                way["highway"]["name"~"${r1}",i](-33.2,-55.3,-31.6,-53.0)->.w1;
+                way["highway"]["name"~"${r2}",i](-33.2,-55.3,-31.6,-53.0)->.w2;
+                node(w.w1)(w.w2);
+                out body;`;
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 7000);
+              const resp = await fetch('https://overpass-api.de/api/interpreter', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'data=' + encodeURIComponent(overpassQl),
+                signal: controller.signal
+              });
+              clearTimeout(timer);
+              if (!resp.ok) return [];
+              const json = await resp.json();
+              return (json.elements || []).filter(el => el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number');
+            } catch (e) {
+              return [];
+            }
+          };
+
+          const [exactNodes, listA, listB] = await Promise.all([
+            findExactOverpassIntersection(inter.s1, inter.s2),
             nominatimQuery(q1, 10),
             nominatimQuery(q2, 10)
           ]);
 
-          // Calcular el punto de esquina más cercano entre los tramos encontrados de ambas calles
-          let bestPair = null;
-          let bestDistKm = 9999;
-          listA.forEach(a => {
-            const alat = parseFloat(a.lat), alon = parseFloat(a.lon);
-            listB.forEach(b => {
-              const blat = parseFloat(b.lat), blon = parseFloat(b.lon);
-              const d = haversineKm(alat, alon, blat, blon);
-              if (d < bestDistKm) {
-                bestDistKm = d;
-                bestPair = { a, b, alat, alon, blat, blon };
-              }
+          if (exactNodes.length > 0) {
+            const seenCoords = new Set();
+            exactNodes.forEach((node, idx) => {
+              const key = `${node.lat.toFixed(4)},${node.lon.toFixed(4)}`;
+              if (seenCoords.has(key)) return;
+              seenCoords.add(key);
+              const nameA = (listA[0]?.display_name || inter.s1).split(',')[0].trim();
+              const nameB = (listB[0]?.display_name || inter.s2).split(',')[0].trim();
+              const locRest = (listA[0]?.display_name || '').split(',').slice(1).join(',').trim() || 'Cerro Largo, Uruguay';
+              data.push({
+                lat: String(node.lat),
+                lon: String(node.lon),
+                isIntersection: true,
+                shortTitle: `Esquina exacta: ${nameA} esq. ${nameB}${seenCoords.size > 1 ? ` (${seenCoords.size})` : ''}`,
+                display_name: `${nameA} esq. ${nameB}, ${locRest}`
+              });
             });
-          });
+          } else {
+            // Respaldo: par de tramos más cercano por Nominatim si Overpass no responde
+            let bestPair = null;
+            let bestDistKm = 9999;
+            listA.forEach(a => {
+              const alat = parseFloat(a.lat), alon = parseFloat(a.lon);
+              listB.forEach(b => {
+                const blat = parseFloat(b.lat), blon = parseFloat(b.lon);
+                const d = haversineKm(alat, alon, blat, blon);
+                if (d < bestDistKm) {
+                  bestDistKm = d;
+                  bestPair = { a, b, alat, alon, blat, blon };
+                }
+              });
+            });
 
-          if (bestPair && bestDistKm < 2.5) {
-            const nameA = (bestPair.a.display_name || inter.s1).split(',')[0].trim();
-            const nameB = (bestPair.b.display_name || inter.s2).split(',')[0].trim();
-            const locRest = (bestPair.a.display_name || '').split(',').slice(1).join(',').trim();
-            data.push({
-              lat: String((bestPair.alat + bestPair.blat) / 2),
-              lon: String((bestPair.alon + bestPair.blon) / 2),
-              isIntersection: true,
-              shortTitle: `Esquina: ${nameA} esq. ${nameB}`,
-              display_name: `${nameA} esq. ${nameB}, ${locRest}`
-            });
+            if (bestPair && bestDistKm < 2.5) {
+              const nameA = (bestPair.a.display_name || inter.s1).split(',')[0].trim();
+              const nameB = (bestPair.b.display_name || inter.s2).split(',')[0].trim();
+              const locRest = (bestPair.a.display_name || '').split(',').slice(1).join(',').trim();
+              data.push({
+                lat: String((bestPair.alat + bestPair.blat) / 2),
+                lon: String((bestPair.alon + bestPair.blon) / 2),
+                isIntersection: true,
+                shortTitle: `Esquina aprox.: ${nameA} esq. ${nameB}`,
+                display_name: `${nameA} esq. ${nameB}, ${locRest}`
+              });
+            }
           }
 
           // Sumar también resultados individuales por si quiere elegir una cuadra específica
