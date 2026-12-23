@@ -33,7 +33,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
-            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v1.1</span>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v1.2</span>
           </div>
           <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
         </div>
@@ -796,8 +796,33 @@
       }
     });
 
+    function showAuthError(err) {
+      const code = (err && err.code) || 'error';
+      let msg = `No se pudo iniciar sesión (${code}).`;
+      if (code === 'auth/unauthorized-domain') {
+        msg = `Dominio no autorizado (${window.location.hostname}). Agregalo en Firebase Console → Authentication → Settings → Authorized domains.`;
+      } else if (code === 'auth/popup-closed-by-user') {
+        msg = 'Se cerró la ventana de Google antes de terminar. Intentá de nuevo.';
+      } else if (code === 'auth/network-request-failed') {
+        msg = 'Error de conexión. Verificá tu internet e intentá de nuevo.';
+      } else if (code === 'auth/operation-not-allowed') {
+        msg = 'El acceso con Google está deshabilitado en Firebase Authentication.';
+      } else if (err && err.message) {
+        msg = `${msg} ${err.message}`;
+      }
+      showToast(msg);
+      const gm = document.getElementById('gateMessage');
+      if (gm && !pState.user) {
+        gm.innerHTML = `<span class="text-rose-700 font-semibold">${msg}</span>`;
+      }
+      console.error('Auth error:', err);
+    }
+
     async function doGoogleAuth() {
-      if (!fbAuth) return;
+      if (!fbAuth) {
+        showToast('Firebase no cargó correctamente. Recargá la página.');
+        return;
+      }
       if (pState.user) {
         await fbAuth.signOut();
         return;
@@ -807,15 +832,24 @@
       try {
         await fbAuth.signInWithPopup(provider);
       } catch (err) {
-        if (err && err.code === 'auth/popup-blocked') {
-          await fbAuth.signInWithRedirect(provider);
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/web-storage-unsupported')) {
+          try {
+            await fbAuth.signInWithRedirect(provider);
+          } catch (redirErr) {
+            showAuthError(redirErr);
+          }
+          return;
         }
+        showAuthError(err);
       }
     }
     document.getElementById('btnAuth').addEventListener('click', doGoogleAuth);
     document.getElementById('btnGateLogin').addEventListener('click', doGoogleAuth);
 
     if (fbAuth) {
+      fbAuth.getRedirectResult().catch(err => {
+        if (err) showAuthError(err);
+      });
       fbAuth.onAuthStateChanged(u => {
         pState.user = u || null;
         resolveAccess();
