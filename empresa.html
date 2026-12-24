@@ -17,6 +17,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -42,7 +43,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
-            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.4</span>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.5</span>
           </div>
           <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
         </div>
@@ -370,6 +371,13 @@
     try {
       if (typeof firebase !== 'undefined') {
         firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        try {
+          if (typeof firebase.appCheck === 'function') {
+            firebase.appCheck().activate('6LfDK1AuAAAAAOIQUG36x-3VFW6htpPHhCY3Uhv8', true);
+          }
+        } catch (appCheckErr) {
+          console.warn('App Check init warning:', appCheckErr);
+        }
         fbAuth = firebase.auth();
         fbDb = firebase.firestore();
       }
