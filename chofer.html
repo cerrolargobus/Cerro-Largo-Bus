@@ -43,7 +43,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-base text-white truncate">Modo Chofer</h1>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.5</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">v1.6</span>
           </div>
           <p class="text-xs text-slate-400 truncate">CerroLargo Bus • Emisor GPS</p>
         </div>
@@ -488,9 +488,14 @@
       const sel = document.getElementById('companySelect');
       if (!sel) return;
       const prev = sel.value;
+      const disabledSet = new Set(
+        driverState.companies.filter(c => c.active === false && c.name).map(c => c.name.toLowerCase())
+      );
       const names = new Set();
-      driverState.companies.forEach(c => { if (c.name) names.add(c.name); });
-      driverState.routes.forEach(r => { if (r.company) names.add(r.company); });
+      driverState.companies.forEach(c => { if (c.name && c.active !== false) names.add(c.name); });
+      driverState.routes.forEach(r => {
+        if (r.company && !disabledSet.has(r.company.toLowerCase())) names.add(r.company);
+      });
       sel.innerHTML = '';
       Array.from(names).forEach(name => {
         const opt = document.createElement('option');
@@ -864,6 +869,9 @@
       checkFinalDestinationAutoStop(lat, lng, speedKmh);
       if (typeof checkStopRequestsProximity === 'function') {
         checkStopRequestsProximity(lat, lng, speedKmh || 0);
+      }
+      if (typeof recordStopPassageIfNear === 'function') {
+        recordStopPassageIfNear(lat, lng);
       }
 
       if (!forceWrite && now - driverState.lastWriteMs < 5500) return;
@@ -1424,6 +1432,65 @@
         clearInterval(stopReqInitTimer);
       }
     }, 1500);
+
+    // ==============================
+    // V1.6: REGISTRO AUTOMÁTICO DE PASADAS POR PARADA (HISTÓRICO 60 DÍAS)
+    // ==============================
+    let recordedStopsCache = new Set();
+    let liveStopsList = [];
+
+    function initStopsForPassages() {
+      if (!fbDb) return;
+      fbDb.collection('app_data').doc('stops').onSnapshot(doc => {
+        if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
+          liveStopsList = doc.data().items;
+        }
+      }, () => {});
+    }
+
+    const stopsPassTimer = setInterval(() => {
+      if (typeof fbDb !== 'undefined' && fbDb) {
+        initStopsForPassages();
+        clearInterval(stopsPassTimer);
+      }
+    }, 1500);
+
+    function recordStopPassageIfNear(lat, lng) {
+      if (!driverState.isTransmitting || !fbDb || !driverState.currentTripId) return;
+      if (driverState.tripStatus === 'interrumpido') return;
+      const list = liveStopsList.length > 0
+        ? liveStopsList
+        : Object.entries(STOP_COORDS).map(([id, coords]) => ({ id, name: id, lat: coords[0], lng: coords[1] }));
+
+      list.forEach(st => {
+        if (typeof st.lat !== 'number' || typeof st.lng !== 'number') return;
+        const key = `${driverState.currentTripId}::${st.id}`;
+        if (recordedStopsCache.has(key)) return;
+        const dKm = haversineKm(lat, lng, st.lat, st.lng);
+        if (dKm <= 0.16) {
+          recordedStopsCache.add(key);
+          const now = new Date();
+          const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const { routeId, routeName, scheduledTime } = getSelectedRouteOptionMeta();
+          const company = document.getElementById('companySelect').value || 'La Flotta';
+          const busCode = (document.getElementById('busCodeInput').value || '').trim();
+          fbDb.collection('stop_passages').add({
+            routeId: routeId || '',
+            routeName: routeName || '',
+            company,
+            busCode,
+            scheduledTime: scheduledTime || '',
+            stopId: st.id,
+            stopName: st.name || st.id,
+            dayOfWeek: now.getDay(),
+            actualTimeHHMM: hhmm,
+            actualMin: now.getHours() * 60 + now.getMinutes(),
+            dateStr: getTodayDateStr(),
+            timestampMs: Date.now()
+          }).catch(() => {});
+        }
+      });
+    }
   </script>
 </body>
 </html>

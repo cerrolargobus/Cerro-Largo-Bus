@@ -53,7 +53,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.13</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.14</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -1292,9 +1292,16 @@
       </div>`;
     }
 
+    function isCompanyEnabled(companyName) {
+      if (!companyName) return true;
+      const found = state.companies.find(c => (c.name || '').toLowerCase() === companyName.toLowerCase());
+      return !found || found.active !== false;
+    }
+
     function getRoutesPassingStop(stop) {
       const list = [];
       state.routes.forEach(r => {
+        if (!isCompanyEnabled(r.company)) return;
         const info = getStopPassagesForRoute(stop, r);
         if (info) list.push(info);
       });
@@ -2110,9 +2117,14 @@
       const sel = document.getElementById('lineCompanyFilter');
       if (!sel) return;
       const prev = sel.value || 'ALL';
+      const disabledSet = new Set(
+        state.companies.filter(c => c.active === false && c.name).map(c => c.name.toLowerCase())
+      );
       const names = new Set();
-      state.companies.forEach(c => names.add(c.name));
-      state.routes.forEach(r => { if (r.company) names.add(r.company); });
+      state.companies.forEach(c => { if (c.name && c.active !== false) names.add(c.name); });
+      state.routes.forEach(r => {
+        if (r.company && !disabledSet.has(r.company.toLowerCase())) names.add(r.company);
+      });
       sel.innerHTML = '<option value="ALL">Todas las empresas</option>' +
         Array.from(names).map(n => `<option value="${n}">${n}</option>`).join('');
       if (Array.from(names).includes(prev)) sel.value = prev;
@@ -3653,6 +3665,70 @@
     if (btnReqStop) btnReqStop.addEventListener('click', requestStopForDriver);
     const btnCancelReqStop = document.getElementById('btnCancelStopRequest');
     if (btnCancelReqStop) btnCancelReqStop.addEventListener('click', () => cancelActiveStopRequest());
+
+    // ==============================
+    // 13. PROMEDIO HISTÓRICO 60 DÍAS POR PARADA Y DÍA (v4.14)
+    // ==============================
+    let stopPassages60d = [];
+
+    function initStopPassagesListener() {
+      if (!fbDb) return;
+      const cutoffMs = Date.now() - (60 * 24 * 60 * 60 * 1000);
+      fbDb.collection('stop_passages')
+        .where('timestampMs', '>=', cutoffMs)
+        .limit(1200)
+        .onSnapshot(snap => {
+          const arr = [];
+          snap.forEach(d => arr.push(d.data()));
+          stopPassages60d = arr;
+        }, () => {});
+    }
+
+    const spInitTimer = setInterval(() => {
+      if (typeof fbDb !== 'undefined' && fbDb) {
+        initStopPassagesListener();
+        clearInterval(spInitTimer);
+      }
+    }, 1800);
+
+    function getHistoricalPassageAvg(routeId, stopId, dayOfWeek = new Date().getDay()) {
+      const exact = stopPassages60d.filter(p =>
+        p.routeId === routeId && p.stopId === stopId && p.dayOfWeek === dayOfWeek && typeof p.actualMin === 'number'
+      );
+      const pool = exact.length > 0
+        ? exact
+        : stopPassages60d.filter(p => p.routeId === routeId && p.stopId === stopId && typeof p.actualMin === 'number');
+      if (pool.length === 0) return null;
+      const avgMin = Math.round(pool.reduce((sum, p) => sum + p.actualMin, 0) / pool.length);
+      return {
+        avgHHMM: minToTime(avgMin),
+        samples: pool.length,
+        exactWeekday: exact.length > 0
+      };
+    }
+
+    const _origBuildStopLiveHtml = buildStopLiveHtml;
+    buildStopLiveHtml = function(stop) {
+      let html = _origBuildStopLiveHtml(stop);
+      if (!stop || !stopPassages60d.length) return html;
+      const todayDay = new Date().getDay();
+      const linesWithAvg = state.routes
+        .filter(r => isCompanyEnabled(r.company))
+        .map(r => {
+          const avg = getHistoricalPassageAvg(r.id, stop.id, todayDay);
+          return avg ? { route: r, avg } : null;
+        })
+        .filter(Boolean)
+        .slice(0, 3);
+      if (linesWithAvg.length === 0) return html;
+      const badgeRows = linesWithAvg.map(x => `
+        <div class="flex items-center justify-between gap-2 text-[11px] bg-indigo-50 border border-indigo-200 text-indigo-950 px-2.5 py-1.5 rounded-lg">
+          <span class="font-semibold truncate">📊 ${escapeHtml(x.route.name)}</span>
+          <span class="font-bold shrink-0">~${x.avg.avgHHMM} hs <span class="font-normal text-indigo-700">(${x.avg.samples} reg. 60d)</span></span>
+        </div>
+      `).join('');
+      return `${html}<div class="mt-2 space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Promedio real últimos 60 días</div>${badgeRows}</div>`;
+    };
   </script>
 </body>
 </html>

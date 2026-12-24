@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CerroLargo Bus — Portal de Empresas y Agencias</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    @media print {
+      body * { visibility: hidden !important; }
+      #municipalReportModal, #municipalReportModal * { visibility: visible !important; }
+      #municipalReportModal { position: static !important; background: #fff !important; padding: 0 !important; }
+      #municipalReportModal .no-print { display: none !important; }
+    }
+  </style>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -33,7 +42,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
-            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v1.2</span>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.0</span>
           </div>
           <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
         </div>
@@ -70,16 +79,35 @@
     <!-- Authenticated Workspace -->
     <div id="workspace" class="hidden space-y-5">
 
-      <!-- Admin-only company selector & email assignment strip -->
-      <section id="adminStrip" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-3">
+      <!-- Admin-only company selector, lifecycle, emails, backups & municipal report -->
+      <section id="adminStrip" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">Modo Administrador General</span>
-            <p class="text-xs text-indigo-950 mt-1">Podés elegir qué empresa gestionar o asignar el Gmail oficial de cada una (ej. La Flotta y Empresa de Prueba).</p>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">Modo Administrador General (Exclusivo)</span>
+            <p class="text-xs text-indigo-950 mt-1">Solo tu cuenta puede crear/habilitar/deshabilitar empresas, cambiar correos autorizados, crear recorridos locales y descargar respaldos completos.</p>
           </div>
           <select id="adminCompanySwitch" class="px-3 py-2 text-xs font-bold bg-white border border-indigo-300 rounded-xl text-slate-900"></select>
         </div>
-        <div id="adminEmailAssignList" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+
+        <!-- Admin action buttons -->
+        <div class="flex flex-wrap gap-2">
+          <button id="btnAdminBackupJson" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition">💾 Descargar respaldo completo (JSON)</button>
+          <button id="btnAdminExportAllExcel" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition">📊 Excel histórico total (.xlsx)</button>
+          <button id="btnAdminMunicipalReport" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-700 hover:bg-indigo-800 text-white shadow-xs transition">🏛️ Informe para la Intendencia</button>
+        </div>
+
+        <!-- Create new company (Admin only) -->
+        <div class="bg-white/90 border border-indigo-200 rounded-xl p-3 space-y-2">
+          <div class="text-[11px] font-extrabold text-indigo-950">➕ Crear nueva empresa</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input id="adminNewCompName" type="text" placeholder="Nombre de la empresa" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+            <input id="adminNewCompEmail" type="email" placeholder="Gmail autorizado (opcional)" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+            <input id="adminNewCompColor" type="color" value="#0284c7" class="h-8 w-full rounded-lg border border-slate-300 cursor-pointer" />
+            <button id="btnAdminCreateComp" type="button" class="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">Crear empresa</button>
+          </div>
+        </div>
+
+        <div id="adminEmailAssignList" class="grid grid-cols-1 gap-2"></div>
       </section>
 
       <!-- Active Company Banner + Nav Tabs -->
@@ -241,7 +269,8 @@
               <button data-period="diario" class="period-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#132E4C] text-white">Diario (Hoy)</button>
               <button data-period="semanal" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Semanal (7 días)</button>
               <button data-period="mensual" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Mensual (30 días)</button>
-              <button id="btnExportCsv" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Exportar CSV</button>
+              <button id="btnExportCompanyExcel" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs">📊 Descargar Excel (.xlsx)</button>
+              <button id="btnExportCsv" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800">CSV</button>
             </div>
           </div>
 
@@ -267,6 +296,20 @@
       </section>
     </div>
   </main>
+
+  <!-- Printable Formal Municipal Report Modal -->
+  <div id="municipalReportModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs overflow-y-auto p-4 sm:p-8">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <div class="no-print bg-[#132E4C] text-white px-5 py-3 flex items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider">Vista previa formal — Intendencia Departamental de Cerro Largo</span>
+        <div class="flex items-center gap-2">
+          <button id="btnPrintMunicipalReport" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">Imprimir / Guardar PDF</button>
+          <button id="btnCloseMunicipalReport" type="button" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Cerrar</button>
+        </div>
+      </div>
+      <div id="municipalReportBody" class="p-6 sm:p-8 space-y-6 text-slate-900"></div>
+    </div>
+  </div>
 
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center"></div>
 
@@ -305,6 +348,7 @@
       stops: [],
       busCatalog: [],
       tripEvents: [],
+      stopPassages: [],
       urbanSequence: [],
       reportPeriod: 'diario'
     };
@@ -362,6 +406,14 @@
         adminStrip.classList.remove('hidden');
         renderAdminCompanyControls();
       } else if (matchedComp) {
+        if (matchedComp.active === false) {
+          pState.activeCompany = null;
+          gate.classList.remove('hidden');
+          ws.classList.add('hidden');
+          document.getElementById('gateTitle').textContent = 'Empresa temporalmente deshabilitada';
+          document.getElementById('gateMessage').innerHTML = `La cuenta de <strong>${matchedComp.name}</strong> se encuentra deshabilitada. Comunicate con el administrador general de CerroLargo Bus para reactivarla.`;
+          return;
+        }
         pState.activeCompany = matchedComp;
         adminStrip.classList.add('hidden');
       } else {
@@ -375,26 +427,79 @@
 
       gate.classList.add('hidden');
       ws.classList.remove('hidden');
+      // Restringir creación de recorridos locales urbanos SOLO al administrador
+      const rtSel = document.getElementById('newRouteType');
+      if (rtSel) {
+        const urbOpt = rtSel.querySelector('option[value="urbano"]');
+        if (urbOpt) urbOpt.classList.toggle('hidden', !pState.isAdmin);
+        if (!pState.isAdmin && rtSel.value === 'urbano') {
+          rtSel.value = 'interdepartamental';
+          const usb = document.getElementById('urbanStopsBuilder');
+          if (usb) usb.classList.add('hidden');
+        }
+      }
       renderAllPortalViews();
     }
 
     function renderAdminCompanyControls() {
       const sel = document.getElementById('adminCompanySwitch');
-      sel.innerHTML = pState.companies.map(c => `<option value="${c.id}">${c.name}${c.ownerEmail ? ` (${c.ownerEmail})` : ' (Sin Gmail)'}</option>`).join('');
+      sel.innerHTML = pState.companies.map(c => `<option value="${c.id}">${c.name}${c.active === false ? ' [DESHABILITADA]' : ''}${c.ownerEmail ? ` (${c.ownerEmail})` : ' (Sin Gmail)'}</option>`).join('');
       if (pState.activeCompany) sel.value = pState.activeCompany.id;
 
       const list = document.getElementById('adminEmailAssignList');
-      list.innerHTML = pState.companies.map(c => `
-        <div class="flex items-center gap-2 bg-white border border-indigo-200 rounded-xl px-2.5 py-2 text-xs">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.color || '#0284c7'}"></span>
-          <strong class="shrink-0">${c.name}</strong>
-          <input type="email" data-em-input="${c.id}" value="${c.ownerEmail || ''}" placeholder="Gmail oficial" class="flex-1 min-w-0 px-2 py-1 text-xs border border-slate-300 rounded-lg" />
-          <button data-em-save="${c.id}" class="px-2.5 py-1 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shrink-0">Guardar / Cambiar</button>
-          ${c.ownerEmail ? `<button data-em-clear="${c.id}" class="px-2 py-1 text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg shrink-0">Quitar</button>` : ''}
+      list.innerHTML = pState.companies.map(c => {
+        const isActive = c.active !== false;
+        return `
+        <div class="flex flex-wrap items-center gap-2 ${isActive ? 'bg-white border-indigo-200' : 'bg-slate-100 border-slate-300 opacity-85'} border rounded-xl px-3 py-2 text-xs">
+          <input type="color" data-comp-color="${c.id}" value="${c.color || '#0284c7'}" class="w-6 h-6 rounded border border-slate-300 cursor-pointer shrink-0" title="Color de empresa" />
+          <input type="text" data-comp-name="${c.id}" value="${(c.name || '').replace(/"/g, '&quot;')}" class="w-36 sm:w-44 px-2 py-1 text-xs font-bold border border-slate-300 rounded-lg" title="Nombre de empresa" />
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${isActive ? 'Activa' : 'Deshabilitada'}</span>
+          <input type="email" data-em-input="${c.id}" value="${c.ownerEmail || ''}" placeholder="Gmail oficial (solo admin)" class="flex-1 min-w-[160px] px-2 py-1 text-xs border border-slate-300 rounded-lg" />
+          <button data-em-save="${c.id}" class="px-2.5 py-1 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shrink-0">Guardar</button>
+          <button data-comp-toggle="${c.id}" class="px-2.5 py-1 text-[11px] font-bold ${isActive ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} rounded-lg shrink-0">${isActive ? 'Deshabilitar' : 'Habilitar'}</button>
+          ${c.ownerEmail ? `<button data-em-clear="${c.id}" class="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg shrink-0">Quitar Gmail</button>` : ''}
+          <button data-comp-del="${c.id}" class="px-2 py-1 text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg shrink-0">Baja</button>
         </div>
-      `).join('');
+      `;
+      }).join('');
+
+      list.querySelectorAll('[data-em-save]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!pState.isAdmin) return;
+          const cid = btn.getAttribute('data-em-save');
+          const comp = pState.companies.find(x => x.id === cid);
+          if (!comp) return;
+          const oldName = comp.name;
+          const newName = (list.querySelector(`[data-comp-name="${cid}"]`)?.value || '').trim() || oldName;
+          const newColor = list.querySelector(`[data-comp-color="${cid}"]`)?.value || comp.color || '#0284c7';
+          const newEmail = (list.querySelector(`[data-em-input="${cid}"]`)?.value || '').trim().toLowerCase();
+          comp.name = newName;
+          comp.color = newColor;
+          comp.ownerEmail = newEmail;
+          comp.authorizedToCreateBuses = true;
+          await syncItems('companies', pState.companies);
+          showToast(`Empresa "${comp.name}" actualizada`);
+          renderAdminCompanyControls();
+          renderAllPortalViews();
+        });
+      });
+
+      list.querySelectorAll('[data-comp-toggle]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!pState.isAdmin) return;
+          const cid = btn.getAttribute('data-comp-toggle');
+          const comp = pState.companies.find(x => x.id === cid);
+          if (!comp) return;
+          comp.active = comp.active === false ? true : false;
+          await syncItems('companies', pState.companies);
+          showToast(comp.active ? `"${comp.name}" habilitada nuevamente` : `"${comp.name}" deshabilitada (datos conservados, oculta en la app)`);
+          renderAdminCompanyControls();
+        });
+      });
+
       list.querySelectorAll('[data-em-clear]').forEach(btn => {
         btn.addEventListener('click', async () => {
+          if (!pState.isAdmin) return;
           const cid = btn.getAttribute('data-em-clear');
           const comp = pState.companies.find(x => x.id === cid);
           if (!comp) return;
@@ -405,18 +510,24 @@
         });
       });
 
-      list.querySelectorAll('[data-em-save]').forEach(btn => {
+      const delPending = {};
+      list.querySelectorAll('[data-comp-del]').forEach(btn => {
         btn.addEventListener('click', async () => {
-          const cid = btn.getAttribute('data-em-save');
-          const inp = list.querySelector(`[data-em-input="${cid}"]`);
-          const val = (inp ? inp.value : '').trim().toLowerCase();
-          const comp = pState.companies.find(x => x.id === cid);
-          if (!comp) return;
-          comp.ownerEmail = val;
-          comp.authorizedToCreateBuses = true;
+          if (!pState.isAdmin) return;
+          const cid = btn.getAttribute('data-comp-del');
+          if (!delPending[cid]) {
+            delPending[cid] = true;
+            btn.textContent = '¿Confirmar?';
+            btn.className = 'px-2 py-1 text-[11px] font-bold bg-rose-600 text-white rounded-lg shrink-0';
+            setTimeout(() => { delete delPending[cid]; renderAdminCompanyControls(); }, 4500);
+            return;
+          }
+          pState.companies = pState.companies.filter(x => x.id !== cid);
+          if (pState.activeCompany && pState.activeCompany.id === cid) pState.activeCompany = pState.companies[0] || null;
           await syncItems('companies', pState.companies);
-          showToast(val ? `Gmail de ${comp.name} actualizado a ${val}` : `Gmail de ${comp.name} quedó en blanco`);
+          showToast('Empresa dada de baja');
           renderAdminCompanyControls();
+          renderAllPortalViews();
         });
       });
     }
@@ -532,7 +643,10 @@
                 <strong class="text-sm text-slate-900">${r.name}</strong>
                 ${badge}
               </div>
-              <span class="text-[11px] text-slate-500">${(r.times || []).length} salidas</span>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-slate-500">${(r.times || []).length} salidas</span>
+                ${pState.isAdmin && r.routeType === 'urbano' ? `<button data-del-route="${r.id}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Eliminar recorrido local</button>` : ''}
+              </div>
             </div>
             <div class="flex flex-wrap gap-1.5">${timesHtml || '<span class="text-xs text-slate-400">Sin horarios cargados</span>'}</div>
           </div>
@@ -548,6 +662,25 @@
           await syncItems('routes', pState.routes);
           renderRoutesTab();
           showToast('Horario eliminado');
+        });
+      });
+
+      const delRoutePending = {};
+      list.querySelectorAll('[data-del-route]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!pState.isAdmin) { showToast('Solo el administrador puede eliminar recorridos locales'); return; }
+          const rid = btn.getAttribute('data-del-route');
+          if (!delRoutePending[rid]) {
+            delRoutePending[rid] = true;
+            btn.textContent = '¿Confirmar borrar?';
+            btn.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-rose-600 text-white';
+            setTimeout(() => { delete delRoutePending[rid]; renderRoutesTab(); }, 4500);
+            return;
+          }
+          pState.routes = pState.routes.filter(r => r.id !== rid);
+          await syncItems('routes', pState.routes);
+          renderRoutesTab();
+          showToast('Recorrido local eliminado');
         });
       });
     }
@@ -714,6 +847,10 @@
     document.getElementById('btnCreateRoute').addEventListener('click', async () => {
       if (!pState.activeCompany) return;
       const routeType = document.getElementById('newRouteType').value;
+      if (routeType === 'urbano' && !pState.isAdmin) {
+        showToast('Solo el administrador general puede crear recorridos locales urbanos');
+        return;
+      }
       const name = document.getElementById('newRouteName').value.trim();
       const from = document.getElementById('newRouteFrom').value;
       const to = document.getElementById('newRouteTo').value;
@@ -881,13 +1018,319 @@
           renderFleetTab();
         }
       }, () => {});
-      fbDb.collection('trip_events').orderBy('updatedMs', 'desc').limit(300).onSnapshot(snap => {
+      fbDb.collection('trip_events').orderBy('updatedMs', 'desc').limit(500).onSnapshot(snap => {
         const arr = [];
         snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
         pState.tripEvents = arr;
         renderControlTab();
         renderReportsTab();
       }, () => {});
+      fbDb.collection('stop_passages').orderBy('timestampMs', 'desc').limit(1000).onSnapshot(snap => {
+        const arr = [];
+        snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+        pState.stopPassages = arr;
+      }, () => {});
+    }
+
+    // ==============================
+    // V2.0: CREAR EMPRESA, RESPALDO JSON, EXCEL ESTILIZADO (.xlsx) E INFORME INTENDENCIA
+    // ==============================
+    const btnCreateComp = document.getElementById('btnAdminCreateComp');
+    if (btnCreateComp) {
+      btnCreateComp.addEventListener('click', async () => {
+        if (!pState.isAdmin) return;
+        const name = document.getElementById('adminNewCompName').value.trim();
+        const ownerEmail = document.getElementById('adminNewCompEmail').value.trim().toLowerCase();
+        const color = document.getElementById('adminNewCompColor').value || '#0284c7';
+        if (!name) { showToast('Ingresá el nombre de la empresa'); return; }
+        pState.companies.push({
+          id: 'comp_' + Date.now(),
+          name,
+          ownerEmail,
+          color,
+          active: true,
+          authorizedToCreateBuses: true
+        });
+        document.getElementById('adminNewCompName').value = '';
+        document.getElementById('adminNewCompEmail').value = '';
+        await syncItems('companies', pState.companies);
+        renderAdminCompanyControls();
+        showToast(`Empresa "${name}" creada y habilitada`);
+      });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // 1. Respaldo JSON completo (Solo Admin)
+    const btnBackup = document.getElementById('btnAdminBackupJson');
+    if (btnBackup) {
+      btnBackup.addEventListener('click', () => {
+        if (!pState.isAdmin) return;
+        const backup = {
+          app: 'CerroLargo Bus',
+          exportedAt: new Date().toISOString(),
+          companies: pState.companies,
+          routes: pState.routes,
+          stops: pState.stops,
+          busCatalog: pState.busCatalog,
+          tripEvents: pState.tripEvents,
+          stopPassages: pState.stopPassages
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+        downloadBlob(blob, `respaldo_cerrolargobus_${getTodayDateStr()}.json`);
+        showToast('Respaldo completo descargado en JSON');
+      });
+    }
+
+    // Helper para aplicar encabezados distintos + AutoFilter + resaltado naranja en ExcelJS
+    function styleExcelSheet(ws, headers, rows, flagAlertFn) {
+      const headerRow = ws.addRow(headers);
+      headerRow.height = 24;
+      headerRow.eachCell(cell => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF132E4C' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FF0F172A' } },
+          bottom: { style: 'medium', color: { argb: 'FF0284C7' } },
+          left: { style: 'thin', color: { argb: 'FF334155' } },
+          right: { style: 'thin', color: { argb: 'FF334155' } }
+        };
+      });
+
+      rows.forEach((rObj, idx) => {
+        const row = ws.addRow(rObj);
+        const isAlert = flagAlertFn ? flagAlertFn(rObj) : false;
+        row.eachCell(cell => {
+          cell.font = isAlert
+            ? { bold: true, color: { argb: 'FF9A3412' }, size: 10 }
+            : { color: { argb: 'FF1E293B' }, size: 10 };
+          cell.fill = isAlert
+            ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE0B2' } }
+            : { type: 'pattern', pattern: 'solid', fgColor: { argb: idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC' } };
+          cell.alignment = { vertical: 'middle', wrapText: true };
+          cell.border = {
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFF1F5F9' } },
+            right: { style: 'thin', color: { argb: 'FFF1F5F9' } }
+          };
+        });
+      });
+
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
+      ws.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: Math.max(1, rows.length + 1), column: headers.length }
+      };
+
+      headers.forEach((hText, colIdx) => {
+        let maxLen = String(hText).length + 4;
+        rows.slice(0, 200).forEach(r => {
+          const valLen = String(r[colIdx] ?? '').length;
+          if (valLen + 2 > maxLen) maxLen = valLen + 2;
+        });
+        ws.getColumn(colIdx + 1).width = Math.min(42, Math.max(12, maxLen));
+      });
+    }
+
+    function needsAttentionRow(status, reason) {
+      const s = String(status || '').toLowerCase();
+      const r = String(reason || '').toLowerCase();
+      return ['retrasado', 'cancelado', 'interrumpido', 'rotura'].some(k => s.includes(k) || r.includes(k));
+    }
+
+    // 2. Excel Histórico TOTAL (Solo Admin)
+    const btnAdminExcel = document.getElementById('btnAdminExportAllExcel');
+    if (btnAdminExcel) {
+      btnAdminExcel.addEventListener('click', async () => {
+        if (!pState.isAdmin) return;
+        if (typeof ExcelJS === 'undefined') { showToast('Cargando librería Excel, intentá en 2 segundos'); return; }
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'CerroLargo Bus';
+        wb.created = new Date();
+
+        // Hoja 1: Empresas
+        const wsComp = wb.addWorksheet('Empresas');
+        styleExcelSheet(
+          wsComp,
+          ['Empresa', 'Estado', 'Gmail Autorizado', 'Color'],
+          pState.companies.map(c => [c.name, c.active === false ? 'Deshabilitada' : 'Habilitada', c.ownerEmail || 'Sin asignar', c.color || '']),
+          r => r[1] === 'Deshabilitada'
+        );
+
+        // Hoja 2: Rutas y Horarios
+        const wsRoutes = wb.addWorksheet('Rutas y Horarios');
+        const routeRows = [];
+        pState.routes.forEach(rt => {
+          const times = rt.times || [];
+          if (times.length === 0) {
+            routeRows.push([rt.company || '', rt.name || '', rt.routeType === 'urbano' ? 'Urbano Local' : 'Interdepartamental', rt.from || '', rt.to || '', '—', '—']);
+          } else {
+            times.forEach(t => {
+              routeRows.push([rt.company || '', rt.name || '', rt.routeType === 'urbano' ? 'Urbano Local' : 'Interdepartamental', rt.from || '', rt.to || '', t.time || '', t.days || '']);
+            });
+          }
+        });
+        styleExcelSheet(wsRoutes, ['Empresa', 'Línea / Recorrido', 'Tipo', 'Origen', 'Destino', 'Horario', 'Frecuencia'], routeRows);
+
+        // Hoja 3: Paradas
+        const wsStops = wb.addWorksheet('Paradas');
+        styleExcelSheet(
+          wsStops,
+          ['Nombre de Parada', 'Localidad', 'Referencia', 'Teléfono', 'Latitud', 'Longitud'],
+          pState.stops.map(s => [s.name || '', s.town || '', s.ref || '', s.tel || '', s.lat ?? '', s.lng ?? ''])
+        );
+
+        // Hoja 4: Eventos, Retrasos y Roturas (con naranja en incidencias)
+        const wsEv = wb.addWorksheet('Metricas y Eventos');
+        const evRows = pState.tripEvents.map(ev => [
+          ev.dateStr || '',
+          ev.company || '',
+          ev.routeName || '',
+          ev.busCode || '',
+          ev.driverEmail || '',
+          ev.scheduledTime || '',
+          ev.status || '',
+          ev.delayMinutes || 0,
+          ev.reason || ev.incidentReason || '',
+          ev.detail || ev.incidentDetail || ''
+        ]);
+        styleExcelSheet(
+          wsEv,
+          ['Fecha', 'Empresa', 'Recorrido', 'Coche', 'Chofer / Usuario', 'Hora Prog.', 'Estado', 'Retraso (min)', 'Motivo', 'Detalle'],
+          evRows,
+          r => needsAttentionRow(r[6], r[8])
+        );
+
+        // Hoja 5: Pasadas reales por parada (60 días)
+        const wsPass = wb.addWorksheet('Pasadas 60 Dias');
+        const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+        const passRows = pState.stopPassages.map(sp => [
+          sp.dateStr || '',
+          dayNames[sp.dayOfWeek] || '',
+          sp.company || '',
+          sp.routeName || '',
+          sp.busCode || '',
+          sp.stopName || '',
+          sp.scheduledTime || '',
+          sp.actualTimeHHMM || ''
+        ]);
+        styleExcelSheet(wsPass, ['Fecha', 'Día', 'Empresa', 'Línea', 'Coche', 'Parada', 'Salida Prog.', 'Paso Real'], passRows);
+
+        const buf = await wb.xlsx.writeBuffer();
+        downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `CerroLargoBus_Historico_Completo_${getTodayDateStr()}.xlsx`);
+        showToast('Excel histórico completo descargado');
+      });
+    }
+
+    // 7. Excel propio de la Empresa (solo sus datos + naranja en horarios/coches/choferes con atención requerida)
+    const btnCompExcel = document.getElementById('btnExportCompanyExcel');
+    if (btnCompExcel) {
+      btnCompExcel.addEventListener('click', async () => {
+        if (!pState.activeCompany) return;
+        if (typeof ExcelJS === 'undefined') { showToast('Cargando librería Excel, intentá en 2 segundos'); return; }
+        const compName = pState.activeCompany.name;
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'CerroLargo Bus - Portal Empresas';
+        wb.created = new Date();
+
+        const myEvents = getCompanyEvents();
+        const wsEv = wb.addWorksheet('Desempeño y Alertas');
+        const evRows = myEvents.map(ev => [
+          ev.dateStr || '',
+          ev.routeName || '',
+          ev.busCode || '',
+          ev.driverEmail || '',
+          ev.scheduledTime || '',
+          ev.status || '',
+          ev.delayMinutes || 0,
+          ev.reason || ev.incidentReason || '',
+          ev.detail || ev.incidentDetail || '',
+          needsAttentionRow(ev.status, ev.reason || ev.incidentReason) ? 'REQUIERE ATENCIÓN' : 'Normal'
+        ]);
+        styleExcelSheet(
+          wsEv,
+          ['Fecha', 'Recorrido', 'Coche', 'Chofer / Usuario', 'Hora Prog.', 'Estado', 'Retraso (min)', 'Motivo', 'Detalle', 'Evaluación'],
+          evRows,
+          r => r[9] === 'REQUIERE ATENCIÓN'
+        );
+
+        const myRoutes = getCompanyRoutes();
+        const wsRt = wb.addWorksheet('Mis Horarios');
+        const rtRows = [];
+        myRoutes.forEach(rt => (rt.times || []).forEach(t => {
+          rtRows.push([rt.name || '', rt.from || '', rt.to || '', t.time || '', t.days || '']);
+        }));
+        styleExcelSheet(wsRt, ['Línea / Recorrido', 'Origen', 'Destino', 'Horario', 'Frecuencia'], rtRows);
+
+        const buf = await wb.xlsx.writeBuffer();
+        const safeName = compName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+        downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Metricas_${safeName}_${getTodayDateStr()}.xlsx`);
+        showToast(`Excel de "${compName}" descargado`);
+      });
+    }
+
+    // 3. Informe Formal para la Intendencia Departamental de Cerro Largo
+    const btnMun = document.getElementById('btnAdminMunicipalReport');
+    const munModal = document.getElementById('municipalReportModal');
+    if (btnMun && munModal) {
+      btnMun.addEventListener('click', () => {
+        if (!pState.isAdmin) return;
+        const totalTrips = pState.tripEvents.length;
+        const onTime = pState.tripEvents.filter(e => e.status === 'en_curso' || e.status === 'finalizado').length;
+        const delayed = pState.tripEvents.filter(e => e.status === 'retrasado').length;
+        const cancelled = pState.tripEvents.filter(e => e.status === 'cancelado').length;
+        const breakdowns = pState.tripEvents.filter(e => (e.reason || e.incidentReason || '').includes('rotura')).length;
+        const activeComps = pState.companies.filter(c => c.active !== false).length;
+        const urbanRoutes = pState.routes.filter(r => r.routeType === 'urbano').length;
+        const pctOnTime = totalTrips > 0 ? Math.round((onTime / totalTrips) * 100) : 100;
+
+        document.getElementById('municipalReportBody').innerHTML = `
+          <div class="border-b-2 border-[#132E4C] pb-4 flex flex-wrap justify-between items-start gap-2">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-widest text-sky-700">Informe Técnico y de Desempeño</p>
+              <h2 class="text-2xl font-extrabold text-[#132E4C]">Plataforma CerroLargo Bus</h2>
+              <p class="text-xs text-slate-600 mt-1">Presentación formal para la Intendencia Departamental de Cerro Largo</p>
+            </div>
+            <div class="text-right text-xs text-slate-500">
+              <div><strong>Fecha de emisión:</strong> ${getTodayDateStr()}</div>
+              <div><strong>Alcance:</strong> Departamento de Cerro Largo</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold text-sky-700 uppercase">Empresas Activas</div><div class="text-2xl font-black text-[#132E4C]">${activeComps}</div></div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-700 uppercase">Puntualidad</div><div class="text-2xl font-black text-emerald-800">${pctOnTime}%</div></div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-700 uppercase">Retrasos Reg.</div><div class="text-2xl font-black text-amber-900">${delayed}</div></div>
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] font-bold text-rose-700 uppercase">Roturas / Inc.</div><div class="text-2xl font-black text-rose-800">${breakdowns}</div></div>
+          </div>
+
+          <div class="space-y-2 text-xs text-slate-700 leading-relaxed">
+            <h3 class="text-sm font-extrabold text-[#132E4C]">1. Cobertura de Infraestructura</h3>
+            <p>Actualmente la plataforma monitorea <strong>${pState.stops.length} paradas georreferenciadas</strong> y <strong>${pState.routes.length} recorridos activos</strong> (incluyendo <strong>${urbanRoutes} recorridos locales urbanos</strong> administrados centralmente).</p>
+            <h3 class="text-sm font-extrabold text-[#132E4C] pt-2">2. Precisión de Llegada Estimada (Promedio Real 60 días)</h3>
+            <p>Se registran <strong>${pState.stopPassages.length} pasadas reales por parada</strong> con día de la semana y hora exacta. Esto permite calcular tiempos estimados de llegada basados en el comportamiento real del tránsito y no únicamente en la distancia lineal.</p>
+            <h3 class="text-sm font-extrabold text-[#132E4C] pt-2">3. Trazabilidad y Seguridad</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li>Aislamiento estricto por empresa: cada operador visualiza únicamente su flota, reportes y exportaciones Excel.</li>
+              <li>Control exclusivo del administrador general sobre correos autorizados, altas/bajas y deshabilitación temporal de empresas sin pérdida de historial.</li>
+              <li>Total de eventos auditados en este período: <strong>${totalTrips}</strong> (${onTime} en curso/finalizados, ${delayed} retrasos, ${cancelled} cancelaciones, ${breakdowns} roturas mecánicas).</li>
+            </ul>
+          </div>
+        `;
+        munModal.classList.remove('hidden');
+      });
+      document.getElementById('btnCloseMunicipalReport').addEventListener('click', () => munModal.classList.add('hidden'));
+      document.getElementById('btnPrintMunicipalReport').addEventListener('click', () => window.print());
     }
   </script>
 </body>
