@@ -42,7 +42,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
-            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.1</span>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.2</span>
           </div>
           <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
         </div>
@@ -583,10 +583,54 @@
       renderReportsTab();
     }
 
+    const CL_CITY_CENTERS = [
+      { name: 'Río Branco', lat: -32.5931, lng: -53.3788, radiusKm: 13 },
+      { name: 'Lago Merín', lat: -32.7714, lng: -53.1731, radiusKm: 11 },
+      { name: 'Melo', lat: -32.3681, lng: -54.1697, radiusKm: 15 },
+      { name: 'Aceguá', lat: -31.8686, lng: -54.1622, radiusKm: 10 },
+      { name: 'Fraile Muerto', lat: -32.5217, lng: -54.5256, radiusKm: 10 },
+      { name: 'Santa Clara de Olimar', lat: -32.9214, lng: -54.9461, radiusKm: 10 },
+      { name: 'Isidoro Noblía', lat: -31.9647, lng: -54.1244, radiusKm: 10 }
+    ];
+
+    function distKmQuick(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function inferCityFromStop(s) {
+      // 1. Por coordenadas reales (agrupa automáticamente paradas urbanas aunque tengan un nombre distinto en "town")
+      if (typeof s.lat === 'number' && typeof s.lng === 'number') {
+        let bestCity = null;
+        let bestDist = 9999;
+        CL_CITY_CENTERS.forEach(c => {
+          const d = distKmQuick(s.lat, s.lng, c.lat, c.lng);
+          if (d <= c.radiusKm && d < bestDist) {
+            bestDist = d;
+            bestCity = c.name;
+          }
+        });
+        if (bestCity) return bestCity;
+      }
+      // 2. Respaldo por coincidencia de texto en town/ref/name
+      const txt = `${s.town || ''} ${s.ref || ''}`.toLowerCase();
+      if (txt.includes('lago mer')) return 'Lago Merín';
+      if (txt.includes('río branco') || txt.includes('rio branco') || txt.includes('frontera') || txt.includes('aduana') || txt.includes('panda')) return 'Río Branco';
+      if (txt.includes('melo')) return 'Melo';
+      if (txt.includes('acegu')) return 'Aceguá';
+      if (txt.includes('fraile muerto')) return 'Fraile Muerto';
+      if (txt.includes('santa clara')) return 'Santa Clara de Olimar';
+      if (txt.includes('nobl')) return 'Isidoro Noblía';
+      return (s.town || 'Otras paradas').trim();
+    }
+
     function buildGroupedStopOptionsHtml(stopsList) {
       const groups = {};
       stopsList.forEach(s => {
-        const city = (s.town || 'Sin localidad').trim();
+        const city = inferCityFromStop(s);
         if (!groups[city]) groups[city] = [];
         groups[city].push(s);
       });
@@ -603,8 +647,8 @@
       const countEl = document.getElementById('urbanLocalityCount');
       const routeType = (document.getElementById('newRouteType')?.value) || 'interdepartamental';
 
-      // Poblar selector de localidades manteniendo la elegida
-      const cities = Array.from(new Set(pState.stops.map(s => (s.town || 'Sin localidad').trim()))).sort((a, b) => a.localeCompare(b, 'es'));
+      // Poblar selector solo con ciudades reales (no con el nombre de cada parada individual)
+      const cities = Array.from(new Set(pState.stops.map(s => inferCityFromStop(s)))).sort((a, b) => a.localeCompare(b, 'es'));
       const prevCity = locSel ? (locSel.value || 'ALL') : 'ALL';
       if (locSel) {
         const desiredHtml = '<option value="ALL">Todas las localidades</option>' +
@@ -616,7 +660,7 @@
       const activeCity = (routeType === 'urbano' && locSel && locSel.value !== 'ALL') ? locSel.value : 'ALL';
       const filteredStops = activeCity === 'ALL'
         ? pState.stops
-        : pState.stops.filter(s => (s.town || 'Sin localidad').trim() === activeCity);
+        : pState.stops.filter(s => inferCityFromStop(s) === activeCity);
 
       if (countEl) {
         countEl.textContent = activeCity === 'ALL'
