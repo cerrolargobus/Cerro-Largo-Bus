@@ -42,7 +42,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
-            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.0</span>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.1</span>
           </div>
           <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
         </div>
@@ -185,11 +185,25 @@
           </div>
 
           <!-- Ordered stops builder for Urban / Local routes -->
-          <div id="urbanStopsBuilder" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
-            <p class="text-xs font-bold text-emerald-950">Secuencia de paradas del recorrido urbano local</p>
-            <div class="flex gap-2">
-              <select id="urbanStopPick" class="flex-1 px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white"></select>
-              <button id="btnAddUrbanStop" type="button" class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">+ Agregar parada</button>
+          <div id="urbanStopsBuilder" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs font-bold text-emerald-950">Secuencia de paradas del recorrido urbano local</p>
+              <span id="urbanLocalityCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200"></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="sm:col-span-1">
+                <label for="urbanLocalityFilter" class="block text-[10px] font-bold text-emerald-900 mb-0.5">Filtrar por localidad</label>
+                <select id="urbanLocalityFilter" class="w-full px-2.5 py-1.5 text-xs font-bold border border-emerald-400 rounded-lg bg-white text-emerald-950">
+                  <option value="ALL">Todas las localidades</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label for="urbanStopPick" class="block text-[10px] font-bold text-emerald-900 mb-0.5">Elegir parada (agrupadas por ciudad)</label>
+                <div class="flex gap-2">
+                  <select id="urbanStopPick" class="flex-1 px-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white"></select>
+                  <button id="btnAddUrbanStop" type="button" class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shrink-0">+ Agregar parada</button>
+                </div>
+              </div>
             </div>
             <div id="urbanStopsSequenceList" class="flex flex-wrap gap-1.5 text-[11px]"></div>
           </div>
@@ -569,12 +583,70 @@
       renderReportsTab();
     }
 
+    function buildGroupedStopOptionsHtml(stopsList) {
+      const groups = {};
+      stopsList.forEach(s => {
+        const city = (s.town || 'Sin localidad').trim();
+        if (!groups[city]) groups[city] = [];
+        groups[city].push(s);
+      });
+      const sortedCities = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'es'));
+      return sortedCities.map(city => {
+        const items = groups[city].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
+        const options = items.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        return `<optgroup label="📍 ${city} (${items.length})">${options}</optgroup>`;
+      }).join('');
+    }
+
     function renderStopPickers() {
-      const opts = pState.stops.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      const locSel = document.getElementById('urbanLocalityFilter');
+      const countEl = document.getElementById('urbanLocalityCount');
+      const routeType = (document.getElementById('newRouteType')?.value) || 'interdepartamental';
+
+      // Poblar selector de localidades manteniendo la elegida
+      const cities = Array.from(new Set(pState.stops.map(s => (s.town || 'Sin localidad').trim()))).sort((a, b) => a.localeCompare(b, 'es'));
+      const prevCity = locSel ? (locSel.value || 'ALL') : 'ALL';
+      if (locSel) {
+        const desiredHtml = '<option value="ALL">Todas las localidades</option>' +
+          cities.map(c => `<option value="${c}">${c}</option>`).join('');
+        if (locSel.innerHTML !== desiredHtml) locSel.innerHTML = desiredHtml;
+        if (cities.includes(prevCity) || prevCity === 'ALL') locSel.value = prevCity;
+      }
+
+      const activeCity = (routeType === 'urbano' && locSel && locSel.value !== 'ALL') ? locSel.value : 'ALL';
+      const filteredStops = activeCity === 'ALL'
+        ? pState.stops
+        : pState.stops.filter(s => (s.town || 'Sin localidad').trim() === activeCity);
+
+      if (countEl) {
+        countEl.textContent = activeCity === 'ALL'
+          ? `${filteredStops.length} paradas (${cities.length} ciudades)`
+          : `${filteredStops.length} paradas en ${activeCity}`;
+      }
+
+      const groupedAllHtml = buildGroupedStopOptionsHtml(pState.stops);
+      const groupedFilteredHtml = buildGroupedStopOptionsHtml(filteredStops);
+
+      // Si eligió una localidad en modo urbano, los 3 selectores muestran solo esa localidad
+      const targetHtml = activeCity === 'ALL' ? groupedAllHtml : groupedFilteredHtml;
       ['newRouteFrom', 'newRouteTo', 'urbanStopPick'].forEach(id => {
         const el = document.getElementById(id);
-        if (el && el.innerHTML !== opts) el.innerHTML = opts;
+        if (!el) return;
+        const prevVal = el.value;
+        el.innerHTML = targetHtml;
+        if (prevVal && filteredStops.some(s => s.id === prevVal)) {
+          el.value = prevVal;
+        }
       });
+    }
+
+    const urbanLocEl = document.getElementById('urbanLocalityFilter');
+    if (urbanLocEl) {
+      urbanLocEl.addEventListener('change', () => renderStopPickers());
+    }
+    const routeTypeElForLoc = document.getElementById('newRouteType');
+    if (routeTypeElForLoc) {
+      routeTypeElForLoc.addEventListener('change', () => renderStopPickers());
     }
 
     function renderFleetTab() {
