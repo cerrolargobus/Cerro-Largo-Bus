@@ -53,19 +53,18 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.14</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.15</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btnAdminModal" class="text-[11px] sm:text-xs font-medium bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 px-2 sm:px-2.5 py-1.5 rounded-lg transition flex items-center gap-1" title="Simular edición de horarios por la empresa">
+        <button id="btnAdminModal" class="hidden text-[11px] sm:text-xs font-medium bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 px-2 sm:px-2.5 py-1.5 rounded-lg transition flex items-center gap-1" title="Panel exclusivo del Administrador">
           <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
           </svg>
-          <span class="hidden sm:inline">Modo Empresa</span>
-          <span class="sm:hidden">Empresa</span>
+          <span>Admin</span>
         </button>
 
         <button id="btnGoogleAuth" class="text-[11px] sm:text-xs font-semibold bg-white text-slate-800 hover:bg-slate-100 px-2 sm:px-2.5 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
@@ -130,7 +129,7 @@
           <span>Reportar error</span>
         </button>
       </div>
-      <a href="https://cerrolargobus.github.io/Cerro-Largo-Bus/empresa.html" class="text-slate-500 hover:text-sky-700 font-medium underline underline-offset-2 truncate">Portal Empresas</a>
+      <a id="linkPortalEmpresas" href="https://cerrolargobus.github.io/Cerro-Largo-Bus/empresa.html" class="hidden text-sky-700 hover:text-sky-900 font-semibold underline underline-offset-2 truncate">Portal Empresas</a>
     </div>
 
     <!-- Real-Time Trip Incidents / Delays / Cancellations Banner -->
@@ -372,14 +371,14 @@
   <!-- MODAL: Panel Empresa y Administrador (Horarios + Empresas + Ómnibus + Paradas) -->
   <div id="modalAdmin" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <div>
-          <span id="adminRoleBadge" class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Empresa &amp; Administrador</span>
+      <div class="sticky top-0 bg-white z-10 pb-3 border-b border-slate-200 -mx-5 px-5 pt-4 -mt-5 rounded-t-2xl flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <span id="adminRoleBadge" class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Panel Administrador</span>
           <h3 id="adminModalHeading" class="text-base font-bold text-slate-900 mt-1">Gestión de Empresas, Ómnibus y Horarios</h3>
         </div>
-        <div class="flex items-center gap-2">
-          <a href="https://cerrolargobus.github.io/Cerro-Largo-Bus/empresa.html" class="text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white transition">Abrir Portal Empresa</a>
-          <button id="closeModalAdmin" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="https://cerrolargobus.github.io/Cerro-Largo-Bus/empresa.html" class="text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white transition whitespace-nowrap">Portal Empresa</a>
+          <button id="closeModalAdmin" type="button" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-bold shrink-0 cursor-pointer" aria-label="Cerrar panel">Cerrar ✕</button>
         </div>
       </div>
 
@@ -2397,10 +2396,35 @@
       });
     }
 
+    const SUPER_ADMIN_EMAIL = 'stivennicolas1234567890@gmail.com';
+
+    function isCurrentUserSuperAdmin() {
+      const email = (state.currentUser && state.currentUser.email || '').trim().toLowerCase();
+      return email === SUPER_ADMIN_EMAIL;
+    }
+
     function getManagedCompanyForUser() {
       const email = (state.currentUser && state.currentUser.email || '').trim().toLowerCase();
       if (!email) return null;
-      return state.companies.find(c => (c.ownerEmail || '').trim().toLowerCase() === email) || null;
+      return state.companies.find(c => c.active !== false && (c.ownerEmail || '').trim().toLowerCase() === email) || null;
+    }
+
+    function updateRoleButtonsVisibility() {
+      const isAdmin = isCurrentUserSuperAdmin();
+      const isAuthCompany = Boolean(getManagedCompanyForUser());
+      const btnAdmin = document.getElementById('btnAdminModal');
+      const linkPortal = document.getElementById('linkPortalEmpresas');
+      const modalAdmin = document.getElementById('modalAdmin');
+
+      if (btnAdmin) {
+        btnAdmin.classList.toggle('hidden', !isAdmin);
+      }
+      if (linkPortal) {
+        linkPortal.classList.toggle('hidden', !(isAdmin || isAuthCompany));
+      }
+      if (!isAdmin && modalAdmin && !modalAdmin.classList.contains('hidden')) {
+        modalAdmin.classList.add('hidden');
+      }
     }
 
     function renderCompaniesList() {
@@ -2684,6 +2708,7 @@
         btn.textContent = 'Continuar con Google';
         btn.className = 'w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 text-white transition flex items-center justify-center gap-2';
       }
+      updateRoleButtonsVisibility();
     }
 
     function setCloudBadge(connected, labelText) {
@@ -2762,6 +2787,7 @@
             state.companies = doc.data().items;
             saveCompanies(state.companies, true);
             renderCompanyFilterOptions();
+            updateRoleButtonsVisibility();
             if (!document.getElementById('modalAdmin').classList.contains('hidden')) initAdminModal();
           } else {
             syncDocToFirestore('companies', state.companies);
@@ -2875,6 +2901,10 @@
     });
 
     document.getElementById('btnAdminModal').addEventListener('click', () => {
+      if (!isCurrentUserSuperAdmin()) {
+        showToast('Acceso exclusivo para el Administrador.');
+        return;
+      }
       initAdminModal();
       document.getElementById('modalAdmin').classList.remove('hidden');
     });
