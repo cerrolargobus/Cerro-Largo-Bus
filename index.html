@@ -54,7 +54,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-bold text-sm sm:text-lg leading-tight truncate">CerroLargo Bus</h1>
-            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.16</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded border border-emerald-400/30 shrink-0">v4.17</span>
           </div>
           <p class="text-[10px] sm:text-[11px] text-sky-200/90 truncate">La Flotta • Cerro Largo</p>
         </div>
@@ -1161,7 +1161,11 @@
     function getActiveBuses() {
       if (!state.gpsOnline) return [];
       if (state.realLiveBuses && state.realLiveBuses.length > 0) {
-        return state.realLiveBuses.map(rb => {
+        return state.realLiveBuses.filter(rb => {
+          const rt = state.routes.find(r => r.id === rb.routeId);
+          const compName = (rt && rt.company) || rb.company;
+          return compName ? isCompanyEnabled(compName) : true;
+        }).map(rb => {
           const route = state.routes.find(r => r.id === rb.routeId);
           let prog = typeof rb.progress === 'number' ? rb.progress : 0;
           if (route && rb.lat && rb.lng) {
@@ -1302,7 +1306,7 @@
     function isCompanyEnabled(companyName) {
       if (!companyName) return true;
       const found = state.companies.find(c => (c.name || '').toLowerCase() === companyName.toLowerCase());
-      return !found || found.active !== false;
+      return Boolean(found) && found.active !== false;
     }
 
     function getRoutesPassingStop(stop) {
@@ -1984,7 +1988,7 @@
       const options = [];
 
       // 1. Opciones directas
-      const directRoutes = state.routes.filter(r => r.from === originId && r.to === destId);
+      const directRoutes = state.routes.filter(r => isCompanyEnabled(r.company) && r.from === originId && r.to === destId);
       directRoutes.forEach(r => {
         const dur = estimateLegMinutes(r.from, r.to);
         r.times.filter(t => runsOnDayType(t.days, dayType)).forEach(t => {
@@ -2004,7 +2008,7 @@
         const destStop = getStopById(destId);
         const directKm = (origStop && destStop) ? haversineKm(origStop.lat, origStop.lng, destStop.lat, destStop.lng) : 0;
 
-        const firstLegs = state.routes.filter(r => r.from === originId && r.to !== destId);
+        const firstLegs = state.routes.filter(r => isCompanyEnabled(r.company) && r.from === originId && r.to !== destId);
         firstLegs.forEach(r1 => {
           const hubStop = getStopById(r1.to);
           if (!hubStop || !origStop || !destStop) return;
@@ -2013,7 +2017,7 @@
                         haversineKm(hubStop.lat, hubStop.lng, destStop.lat, destStop.lng);
           if (directKm > 5 && viaKm > directKm * 1.65) return;
 
-          const secondLegs = state.routes.filter(r2 => r2.from === r1.to && r2.to === destId);
+          const secondLegs = state.routes.filter(r2 => isCompanyEnabled(r2.company) && r2.from === r1.to && r2.to === destId);
           if (!secondLegs.length) return;
           const dur1 = estimateLegMinutes(r1.from, r1.to);
           const dur2 = estimateLegMinutes(r1.to, destId);
@@ -2124,13 +2128,9 @@
       const sel = document.getElementById('lineCompanyFilter');
       if (!sel) return;
       const prev = sel.value || 'ALL';
-      const disabledSet = new Set(
-        state.companies.filter(c => c.active === false && c.name).map(c => c.name.toLowerCase())
-      );
       const names = new Set();
-      state.companies.forEach(c => { if (c.name && c.active !== false) names.add(c.name); });
-      state.routes.forEach(r => {
-        if (r.company && !disabledSet.has(r.company.toLowerCase())) names.add(r.company);
+      state.companies.forEach(c => {
+        if (c.name && c.active !== false) names.add(c.name);
       });
       sel.innerHTML = '<option value="ALL">Todas las empresas</option>' +
         Array.from(names).map(n => `<option value="${n}">${n}</option>`).join('');
@@ -2152,6 +2152,7 @@
       };
 
       const filtered = state.routes.filter(r => {
+        if (!isCompanyEnabled(r.company)) return false;
         const matchesText = normalizeSearchText(r.name).includes(query) || normalizeSearchText(r.company).includes(query);
         if (!matchesText) return false;
         if (compFilter !== 'ALL' && r.company !== compFilter) return false;

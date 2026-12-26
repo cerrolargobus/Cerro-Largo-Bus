@@ -43,7 +43,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base truncate">Portal de Empresas</h1>
-            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.5</span>
+            <span class="text-[10px] font-bold uppercase bg-sky-500/30 text-sky-100 border border-sky-400/40 px-2 py-0.5 rounded-full">v2.6</span>
           </div>
           <p id="headerCompanyLabel" class="text-[11px] text-sky-200 truncate">CerroLargo Bus • Gestión independiente por empresa</p>
         </div>
@@ -230,6 +230,15 @@
             + Agregar salida
           </button>
           <div id="companyRoutesList" class="space-y-3 pt-2"></div>
+        </div>
+
+        <!-- Admin-only: Recorridos huérfanos / sin empresa activa -->
+        <div id="adminOrphanRoutesCard" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-5 shadow-xs space-y-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-950">⚠️ Recorridos huérfanos o de empresas dadas de baja (Solo Admin)</h3>
+            <p class="text-xs text-amber-900/80">Estas líneas quedaron guardadas con una empresa eliminada o deshabilitada. Los pasajeros <strong>ya no las ven</strong>. Podés reasignarlas a una empresa activa o eliminarlas definitivamente.</p>
+          </div>
+          <div id="adminOrphanRoutesList" class="space-y-2"></div>
         </div>
 
         <!-- Admin-only: Editar paradas existentes (nombre, localidad, referencia, teléfono) -->
@@ -831,7 +840,91 @@
       });
     }
 
+    function renderOrphanRoutesAdmin() {
+      const card = document.getElementById('adminOrphanRoutesCard');
+      const list = document.getElementById('adminOrphanRoutesList');
+      if (!card || !list) return;
+      if (!pState.isAdmin) {
+        card.classList.add('hidden');
+        return;
+      }
+      const existingMap = new Map(
+        pState.companies.filter(c => c.name).map(c => [c.name.trim().toLowerCase(), c])
+      );
+      const orphans = pState.routes.filter(r => {
+        const key = (r.company || '').trim().toLowerCase();
+        const comp = existingMap.get(key);
+        return !comp || comp.active === false;
+      });
+      if (orphans.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const activeComps = pState.companies.filter(c => c.name && c.active !== false);
+      const compOptions = activeComps.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+      list.innerHTML = orphans.map(r => {
+        const comp = existingMap.get((r.company || '').trim().toLowerCase());
+        const statusBadge = comp
+          ? '<span class="text-[10px] font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">Empresa deshabilitada</span>'
+          : '<span class="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">Empresa eliminada / inexistente</span>';
+        return `
+          <div class="bg-white border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <strong class="text-sm text-slate-900">${r.name || 'Sin nombre'}</strong>
+                ${statusBadge}
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">Empresa guardada: <strong>${r.company || '(vacía)'}</strong> • ${(r.times || []).length} salidas</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              ${activeComps.length ? `
+                <select data-orphan-sel="${r.id}" class="text-[11px] border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                  ${compOptions}
+                </select>
+                <button data-orphan-move="${r.id}" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white">Reasignar</button>
+              ` : ''}
+              <button data-orphan-del="${r.id}" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white">Eliminar</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-orphan-move]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const rid = btn.getAttribute('data-orphan-move');
+          const sel = list.querySelector(`[data-orphan-sel="${rid}"]`);
+          const targetComp = sel ? sel.value : '';
+          const rt = pState.routes.find(r => r.id === rid);
+          if (!rt || !targetComp) return;
+          rt.company = targetComp;
+          await syncItems('routes', pState.routes);
+          renderRoutesTab();
+          showToast(`Recorrido reasignado a ${targetComp}`);
+        });
+      });
+
+      const delOrphanPending = {};
+      list.querySelectorAll('[data-orphan-del]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const rid = btn.getAttribute('data-orphan-del');
+          if (!delOrphanPending[rid]) {
+            delOrphanPending[rid] = true;
+            btn.textContent = '¿Confirmar borrar?';
+            btn.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-800 text-white';
+            setTimeout(() => { delete delOrphanPending[rid]; renderOrphanRoutesAdmin(); }, 4500);
+            return;
+          }
+          pState.routes = pState.routes.filter(r => r.id !== rid);
+          await syncItems('routes', pState.routes);
+          renderRoutesTab();
+          showToast('Recorrido huérfano eliminado definitivamente');
+        });
+      });
+    }
+
     function renderRoutesTab() {
+      renderOrphanRoutesAdmin();
       const compRoutes = getCompanyRoutes();
       const addSel = document.getElementById('addTimeRouteSelect');
       addSel.innerHTML = compRoutes.length
